@@ -1979,6 +1979,13 @@ li:first-child > .product-row {
   color: var(--profile-muted);
 }
 
+.address-input-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
 .address-logbook-disabled {
   color: var(--muted);
   font-size: var(--fs-2);
@@ -2539,6 +2546,19 @@ li:first-child > .product-row {
 .delivery-dot--rider {
   background: #e7b23a;
   box-shadow: 0 0 0 2px #102b49;
+}
+
+/* The driver's cancel-delivery action: a solid danger button. */
+.main .driver-cancel-button {
+  border-color: var(--danger);
+  background: var(--danger);
+  color: var(--card);
+}
+
+.main .driver-cancel-button:hover:not(:disabled) {
+  border-color: var(--danger);
+  background: var(--danger);
+  filter: brightness(0.9);
 }
 
 /* ---------------------------------------------------------------- motion */

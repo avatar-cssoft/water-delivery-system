@@ -4,6 +4,7 @@ import { FieldError } from '../../components/Feedback'
 import Wordmark from '../../components/Wordmark'
 import { Link, useLocation } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
+import { normalizeMobile } from '../../lib/validation/register'
 
 interface RegisterInput {
   firstName: string
@@ -91,7 +92,8 @@ function Register() {
       }
     }
 
-    if (!/^(09\d{9}|\+639\d{9})$/.test(values.phone)) {
+    const phone = normalizeMobile(values.phone)
+    if (!phone) {
       reportFieldError('phone', 'Enter a valid Philippine mobile number.')
       return
     }
@@ -128,7 +130,8 @@ function Register() {
             last_name: values.lastName.trim(),
             middle_initial: values.middleInitial.trim(),
             full_name: `${values.firstName.trim()} ${values.lastName.trim()}`,
-            phone: values.phone.trim(),
+            phone,
+            initial_address_source: 'customer_registration',
             street: values.street.trim(),
             barangay: values.barangay.trim(),
             city: values.city.trim(),
@@ -222,7 +225,7 @@ function Register() {
             {field('firstName', 'First Name *', { autoComplete: 'given-name', maxLength: 100, required: true })}
             {field('lastName', 'Last Name *', { autoComplete: 'family-name', maxLength: 100, required: true })}
             {field('middleInitial', 'Middle Initial', { autoComplete: 'additional-name', maxLength: 5 })}
-            {field('phone', 'Mobile Number *', { type: 'tel', autoComplete: 'tel', placeholder: '09XXXXXXXXX', maxLength: 13, required: true })}
+            {field('phone', 'Mobile Number *', { type: 'tel', autoComplete: 'tel', placeholder: '+639XXXXXXXXX or 09XXXXXXXXX', maxLength: 20, required: true })}
           </fieldset>
 
           <fieldset>

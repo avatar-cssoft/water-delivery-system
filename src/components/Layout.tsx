@@ -21,8 +21,6 @@ const ICONS = {
   login: <><path d="M14 4h5v16h-5" /><path d="M4 12h10M10 8l4 4-4 4" /></>,
   register: <><circle cx="9" cy="8" r="4" /><path d="M2 21a7 7 0 0 1 14 0M19 8v6M16 11h6" /></>,
   home: <><path d="M3 11l9-7 9 7" /><path d="M6 10v10h12V10" /></>,
-  products: <path d="M12 3c3.5 4.3 6 7.800 6 11a6 6 0 0 1-12 0c0-3.200 2.500-6.700 6-11Z" />,
-  admin: <path d="M12 3l8 3v5c0 5-3.500 8.500-8 10-4.500-1.500-8-5-8-10V6Z" />,
   settings: <><path d="M4 7h10M18 7h2M4 17h2M10 17h10" /><circle cx="16" cy="7" r="2" /><circle cx="8" cy="17" r="2" /></>,
 }
 
@@ -48,14 +46,15 @@ export default function Layout() {
   const showCart = role === 'guest' || role === 'customer'
   // Guests, customers and a role that's still loading browse stations.
   const shopping = role === 'checking' || showCart
-  // Employees get their own dashboard as Home. Admins keep the public Home,
-  // since their dashboard is a set of tools, linked separately.
+  // Staff and admins get their own dashboard as Home; the shop is for customers.
   const homePath =
-    role === 'employee'
-      ? department === 'Delivery'
-        ? '/driver'
-        : '/employee'
-      : '/'
+    role === 'admin'
+      ? '/admin'
+      : role === 'employee'
+        ? department === 'Delivery'
+          ? '/driver'
+          : '/employee'
+        : '/'
 
   const link = (to: string, label: string, icon: ReactNode, end = false) => (
     <NavLink to={to} end={end}>
@@ -88,8 +87,6 @@ export default function Layout() {
                 {link('/settings', 'Settings', ICONS.settings)}
               </> : <>
                 {link(homePath, 'Home', ICONS.home, true)}
-                {link('/catalog', 'Products', ICONS.products)}
-                {role === 'admin' && link('/admin', 'Admin', ICONS.admin)}
                 {link('/account', 'Account', ICONS.account, true)}
                 {link('/settings', 'Settings', ICONS.settings)}
               </>}
@@ -125,7 +122,7 @@ export default function Layout() {
           <span>© {new Date().getFullYear()} Avatar</span>
           <nav aria-label="Footer">
             <NavLink to={homePath}>Home</NavLink>
-            <NavLink to="/catalog">Products</NavLink>
+            {shopping && <NavLink to="/catalog">Products</NavLink>}
             <NavLink to="/settings">Settings</NavLink>
           </nav>
         </div>

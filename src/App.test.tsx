@@ -22,6 +22,7 @@ const { getUser, getProfile } = vi.hoisted(() => ({
 
 vi.mock('./lib/api/auth', () => ({
   getCurrentUserProfile: () => getCurrentUserProfile(),
+  getCurrentUserRole: () => Promise.resolve('employee'),
 }))
 
 vi.mock('./lib/api/products', async (importOriginal) => {
@@ -153,11 +154,11 @@ describe('App routes (signed-out guest)', () => {
     ['/cart', 'My cart'],
     ['/checkout', 'Checkout'],
     ['/admin/products', 'Products'],
-  ])('shows %s inside the layout', (path, heading) => {
+  ])('shows %s inside the layout', async (path, heading) => {
     renderAt(path)
     expect(mainNav()).toBeInTheDocument()
     expect(footerNav()).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: heading })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: heading })).toBeInTheDocument()
   })
 
   it('keeps the typed password when toggling visibility during checkout login', () => {
@@ -207,10 +208,11 @@ describe('App routes (signed-out guest)', () => {
   })
 
   it('shows footer navigation and copyright', () => {
-    renderAt('/employee/orders')
+    renderAt('/')
     expect(
       within(footerNav()).getByRole('link', { name: 'Home' }),
     ).toHaveAttribute('href', '/')
+    // Guests can browse the shop, so the footer links to it.
     expect(
       within(footerNav()).getByRole('link', { name: 'Products' }),
     ).toHaveAttribute('href', '/catalog')
@@ -317,8 +319,8 @@ describe('App routes (signed-out guest)', () => {
       await screen.findByRole('button', { name: 'Add Address' }),
     ).toBeInTheDocument()
     expect(
-      screen.getByRole('link', { name: /Back to My Account/ }),
-    ).toHaveAttribute('href', '/account')
+      screen.getByRole('link', { name: /Back to Settings/ }),
+    ).toHaveAttribute('href', '/settings')
   })
 
   it.each([
@@ -384,7 +386,8 @@ describe('App routes (signed-out guest)', () => {
     ).toBeInTheDocument()
   })
 
-  it('shows the product catalog at /catalog without logging in', async () => {
+  it('shows the product catalog at /catalog to a customer', async () => {
+    setProfile('customer')
     renderAt('/catalog')
     expect(
       await screen.findByText('Round gallon refill'),
@@ -406,6 +409,16 @@ describe('App routes (signed-out guest)', () => {
     expect(window.location.pathname).toBe(newPath)
   })
 
+  it.each([
+    ['admin', null, '/admin'],
+    ['employee', null, '/employee'],
+    ['employee', 'Delivery', '/driver'],
+  ])('sends a signed-in %s away from the shop', async (role, department, dashboard) => {
+    setProfile(role, department)
+    renderAt('/catalog')
+    await waitFor(() => expect(window.location.pathname).toBe(dashboard))
+  })
+
   it('shows the not-found page for an unknown path', () => {
     renderAt('/no-such-page')
     expect(
@@ -418,7 +431,7 @@ describe('App routes (signed-out guest)', () => {
 })
 
 describe('Nav links by role', () => {
-  it('shows a guest only public pages, Cart, Log in and Register', async () => {
+  it('shows guests only public navigation pages', async () => {
     renderAt('/')
     expect(await navLinks()).toEqual([
       'Stations',
@@ -434,14 +447,15 @@ describe('Nav links by role', () => {
   })
 
   const customerLinks = ['Stations', 'My orders', 'Account', 'Settings', 'Cart']
-  const staffLinks = ['Home', 'Products', 'Account', 'Settings']
+  // Staff and admins don't shop, so they get no Products or Cart.
+  const staffLinks = ['Home', 'Account', 'Settings']
 
   it.each([
     ['user', customerLinks],
     ['customer', customerLinks],
     ['employee', staffLinks],
     ['rider', staffLinks],
-    ['admin', ['Home', 'Products', 'Admin', 'Account', 'Settings']],
+    ['admin', staffLinks],
   ])('shows a signed-in %s their pages, Account and Logout', async (role, links) => {
     setProfile(role)
     renderAt('/')
@@ -457,7 +471,7 @@ describe('Nav links by role', () => {
     ['customer', '/'],
     ['employee', '/employee'],
     ['rider', '/employee'],
-    ['admin', '/'],
+    ['admin', '/admin'],
     [null, '/stations'],
   ])('points Home at the right page for a %s', async (role, path) => {
     setProfile(role)
@@ -504,13 +518,7 @@ describe('Nav links by role', () => {
     setProfile('admin')
     renderAt('/')
     await within(mainNav()).findByRole('button', { name: 'Logout' })
-    expect(await navLinks()).toEqual([
-      'Home',
-      'Products',
-      'Admin',
-      'Account',
-      'Settings',
-    ])
+    expect(await navLinks()).toEqual(['Home', 'Account', 'Settings'])
 
     setProfile(null)
     act(() => authChange('SIGNED_OUT'))
@@ -532,12 +540,7 @@ describe('Nav links by role', () => {
     getCurrentUserProfile.mockRejectedValue(new Error('network down'))
     renderAt('/')
     await within(mainNav()).findByRole('button', { name: 'Logout' })
-    expect(await navLinks()).toEqual([
-      'Home',
-      'Products',
-      'Account',
-      'Settings',
-    ])
+    expect(await navLinks()).toEqual(['Home', 'Account', 'Settings'])
     expect(
       screen.getByRole('button', { name: 'Logout' }),
     ).toBeInTheDocument()

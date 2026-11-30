@@ -82,6 +82,31 @@ function HomeRoute() {
   return role === 'guest' ? <Landing /> : <Home />
 }
 
+// The shop is for customers and for guests, who can fill a cart and are asked to
+// log in at checkout. Staff and admins are sent to their own dashboards.
+function ShopperRoute({ children }: { children: ReactNode }) {
+  const { role, department } = useNavRole()
+
+  if (role === 'checking') {
+    return <main className="page"><Skeleton label="Checking your account…" rows={2} /></main>
+  }
+
+  if (role === 'guest' || role === 'customer') {
+    return <>{children}</>
+  }
+
+  const redirectPath =
+    role === 'admin'
+      ? '/admin'
+      : role === 'employee'
+        ? department === 'Delivery'
+          ? '/driver'
+          : '/employee'
+        : '/'
+
+  return <Navigate to={redirectPath} replace />
+}
+
 export default function App() {
   return (
     <AccessibilityPreferencesProvider>
@@ -104,11 +129,11 @@ export default function App() {
 
             {/* Customer routes */}
             <Route path="customerHome" element={<Navigate to="/" replace />} />
-            <Route path="catalog" element={<Catalog />} />
-            <Route path="cart" element={<Cart />} />
-            <Route path="checkout" element={<Checkout />} />
-            <Route path="orders" element={<OrderTracking key="list" />} />
-            <Route path="orders/:orderId/track" element={<OrderTracking key="detail" />} />
+            <Route path="catalog" element={<ShopperRoute><Catalog /></ShopperRoute>} />
+            <Route path="cart" element={<ShopperRoute><Cart /></ShopperRoute>} />
+            <Route path="checkout" element={<ShopperRoute><Checkout /></ShopperRoute>} />
+            <Route path="orders" element={<ShopperRoute><OrderTracking key="list" /></ShopperRoute>} />
+            <Route path="orders/:orderId/track" element={<ShopperRoute><OrderTracking key="detail" /></ShopperRoute>} />
 
             {/* Employee routes */}
             <Route path="employee" element={<EmployeeDashboardRoute />} />

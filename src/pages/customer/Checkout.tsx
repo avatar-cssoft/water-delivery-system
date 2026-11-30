@@ -69,6 +69,8 @@ export default function Checkout() {
   const [addresses, setAddresses] = useState<Address[]>([])
   const [selectedAddressId, setSelectedAddressId] = useState('')
   const [address, setAddress] = useState('')
+  // The account holder's name, used as the recipient when no saved address is chosen.
+  const [profileName, setProfileName] = useState('')
   const [point, setPoint] = useState<Point | null>(null)
   const [instructions, setInstructions] = useState('')
   const [placedOrder, setPlacedOrder] = useState<{ id: number; reference: string } | null>(null)
@@ -164,14 +166,19 @@ export default function Checkout() {
           // No saved addresses: use the old profile address as fallback.
           const { data: profile } = await supabase
             .from('profiles')
-            .select('address')
+            .select('address, first_name, last_name')
             .eq('id', user.id)
             .single()
 
           if (cancelled) return
 
-          const savedProfileAddress =
-            (profile as { address: string | null } | null)?.address
+          const profileData = profile as {
+            address: string | null
+            first_name?: string | null
+            last_name?: string | null
+          } | null
+          const savedProfileAddress = profileData?.address
+          setProfileName([profileData?.first_name, profileData?.last_name].filter(Boolean).join(' '))
 
           if (savedProfileAddress && !deliveryEdited.current) {
             setAddress(current => current || savedProfileAddress)
@@ -248,6 +255,7 @@ export default function Checkout() {
         latitude: point?.latitude ?? null,
         longitude: point?.longitude ?? null,
         instructions: instructions.trim() || null,
+        recipient: (addresses.find(item => item.id === selectedAddressId)?.recipient_name ?? profileName).trim() || null,
         items: cart.map(({ product, quantity }) => ({
           product_id: product.id, quantity, price: product.price,
         })),

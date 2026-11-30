@@ -1,7 +1,10 @@
+
 import { useEffect, useState } from 'react'
 import { getCurrentUserRole } from '../../lib/api/auth'
 import { supabase } from '../../lib/supabase'
 import { appPath } from '../../lib/navigation'
+import DeliveryMap from '../../components/DeliveryMap'
+import { deliveryPoint } from '../../lib/deliveryMap'
 
 type Profile = {
   id: string
@@ -10,14 +13,7 @@ type Profile = {
   role: string | null
 }
 
-import DeliveryMap from '../../components/DeliveryMap'
-import { deliveryPoint } from '../../lib/deliveryMap'
-
 type Order = {
-  delivery_latitude?: number | null
-  delivery_longitude?: number | null
-  delivery_instructions?: string | null
-
   id: number
   order_reference: string | null
   user_id: string
@@ -25,8 +21,24 @@ type Order = {
   status: string
   total_amount: number
   delivery_address: string
+  delivery_latitude?: number | null
+  delivery_longitude?: number | null
+  delivery_instructions?: string | null
   created_at: string
   profiles: Profile | Profile[] | null
+}
+
+function getAddressParts(deliveryAddress: string) {
+  const [addressLine = '', barangay = '', city = '', province = '', ...others] =
+    deliveryAddress.split(',').map((part) => part.trim())
+
+  return {
+    addressLine,
+    barangay,
+    city,
+    province,
+    others: others.filter(Boolean).join(', '),
+  }
 }
 
 const statusOptions = [
@@ -46,6 +58,60 @@ function Orders() {
   const [message, setMessage] = useState('')
   const [updatingId, setUpdatingId] = useState<number | null>(null)
   const [searchTerm, setSearchTerm] = useState('')
+  const [statusFilter, setStatusFilter] = useState('all')
+
+  function getOrderReference(order: Order) {
+    return order.order_reference || 'reference unavailable'
+  }
+
+  function getCustomerName(order: Order) {
+    const profile = Array.isArray(order.profiles)
+      ? order.profiles[0]
+      : order.profiles
+
+    if (!profile) {
+      return 'Unknown Customer'
+    }
+
+    const firstName = profile.first_name?.trim() ?? ''
+    const lastName = profile.last_name?.trim() ?? ''
+    const fullName = `${firstName} ${lastName}`.trim()
+
+    return fullName || 'Unknown Customer'
+  }
+
+  function formatDate(date: string) {
+    if (!date) return '—'
+
+    const parsedDate = new Date(date)
+
+    return Number.isNaN(parsedDate.getTime())
+      ? date
+      : parsedDate.toLocaleString()
+  }
+
+  function formatStatus(status: string) {
+    return status.replaceAll('_', ' ').replace(/\b\w/g, (letter) =>
+      letter.toUpperCase(),
+    )
+  }
+
+  const filteredOrders = orders.filter((order) => {
+    const search = searchTerm.trim().toLowerCase()
+
+    const matchesSearch =
+      search === '' ||
+      String(order.id).includes(search) ||
+      getOrderReference(order).toLowerCase().includes(search) ||
+      getCustomerName(order).toLowerCase().includes(search) ||
+      order.delivery_address.toLowerCase().includes(search) ||
+      formatStatus(order.status).toLowerCase().includes(search)
+
+    const matchesStatus =
+      statusFilter === 'all' || order.status === statusFilter
+
+    return matchesSearch && matchesStatus
+  })
 
   useEffect(() => {
     let cancelled = false
@@ -166,7 +232,9 @@ function Orders() {
         ),
       )
 
-      setMessage(`Order ${getOrderReference(order)} status updated successfully.`)
+      setMessage(
+        `Order ${getOrderReference(order)} status updated successfully.`,
+      )
     } catch (err) {
       console.error('Unexpected status update error:', err)
       setError(
@@ -176,57 +244,6 @@ function Orders() {
       setUpdatingId(null)
     }
   }
-
-  function getOrderReference(order: Order) {
-    return order.order_reference || 'reference unavailable'
-  }
-
-  function getCustomerName(order: Order) {
-    const profile = Array.isArray(order.profiles)
-      ? order.profiles[0]
-      : order.profiles
-
-    if (!profile) {
-      return 'Unknown Customer'
-    }
-
-    const firstName = profile.first_name?.trim() ?? ''
-    const lastName = profile.last_name?.trim() ?? ''
-    const fullName = `${firstName} ${lastName}`.trim()
-
-    return fullName || 'Unknown Customer'
-  }
-
-  function formatDate(date: string) {
-    if (!date) return '—'
-
-    const parsedDate = new Date(date)
-
-    return Number.isNaN(parsedDate.getTime())
-      ? date
-      : parsedDate.toLocaleString()
-  }
-
-  function formatStatus(status: string) {
-    return status.replaceAll('_', ' ').replace(/\b\w/g, (letter) =>
-      letter.toUpperCase(),
-    )
-  }
-
-  const filteredOrders = orders.filter((order) => {
-    const searchLower = searchTerm.toLowerCase()
-    const reference = getOrderReference(order).toLowerCase()
-    const customer = getCustomerName(order).toLowerCase()
-    const address = order.delivery_address.toLowerCase()
-    const status = formatStatus(order.status).toLowerCase()
-
-    return (
-      reference.includes(searchLower) ||
-      customer.includes(searchLower) ||
-      address.includes(searchLower) ||
-      status.includes(searchLower)
-    )
-  })
 
   return (
     <div style={pageStyle}>
@@ -252,32 +269,59 @@ function Orders() {
         >
           {loading ? 'Loading...' : 'Refresh Orders'}
         </button>
-
-        <input
-          type="text"
-          placeholder="Search orders..."
-          value={searchTerm}
-          onChange={(e) => setSearchTerm(e.target.value)}
-          style={searchInputStyle}
-        />
       </div>
 
       {error && (
-        <div style={errorStyle}>
+        <div role="alert" style={errorStyle}>
           <strong>Error:</strong> {error}
         </div>
       )}
 
-      {message && <p style={successStyle}>{message}</p>}
+      {message && (
+        <p role="status" style={successStyle}>
+          {message}
+        </p>
+      )}
+
+      <div style={filterContainerStyle}>
+        <input
+          type="search"
+          aria-label="Search orders"
+          placeholder="Search reference, customer, address, or status..."
+          value={searchTerm}
+          onChange={(event) => setSearchTerm(event.target.value)}
+          style={searchStyle}
+        />
+
+        <select
+          aria-label="Filter by status"
+          value={statusFilter}
+          onChange={(event) => setStatusFilter(event.target.value)}
+          style={selectStyle}
+        >
+          <option value="all">All Statuses</option>
+
+          {statusOptions.map((status) => (
+            <option key={status} value={status}>
+              {formatStatus(status)}
+            </option>
+          ))}
+        </select>
+      </div>
 
       {loading ? (
         <p>Loading orders...</p>
-      ) : filteredOrders.length === 0 && !error ? (
-        <p>{searchTerm ? 'No matching orders found.' : 'No orders found.'}</p>
-      ) : filteredOrders.length > 0 ? (
+      ) : filteredOrders.length === 0 ? (
+        <p>
+          {searchTerm || statusFilter !== 'all'
+            ? 'No matching orders found.'
+            : 'No orders found.'}
+        </p>
+      ) : (
         <>
           <p>
-            Total orders: <strong>{filteredOrders.length}</strong>{searchTerm && ` (filtered from ${orders.length})`}
+            Showing <strong>{filteredOrders.length}</strong> of{' '}
+            <strong>{orders.length}</strong> orders.
           </p>
 
           <div style={{ overflowX: 'auto' }}>
@@ -287,7 +331,12 @@ function Orders() {
                   <th style={cellStyle}>Order Reference #</th>
                   <th style={cellStyle}>Customer Name</th>
                   <th style={cellStyle}>Order Date</th>
-                  <th style={cellStyle}>Delivery Address</th>
+                  <th style={cellStyle}>Address Line</th>
+                  <th style={cellStyle}>Barangay</th>
+                  <th style={cellStyle}>City</th>
+                  <th style={cellStyle}>Province</th>
+                  <th style={cellStyle}>Others</th>
+                  <th style={cellStyle}>Delivery Details</th>
                   <th style={cellStyle}>Total Amount</th>
                   <th style={cellStyle}>Status</th>
                 </tr>
@@ -299,23 +348,67 @@ function Orders() {
                     ? statusOptions
                     : [order.status, ...statusOptions]
 
+                  const addressParts = getAddressParts(
+                    order.delivery_address,
+                  )
+
+                  const point = deliveryPoint(order)
+
                   return (
                     <tr key={order.id}>
-                      <td style={cellStyle}>{getOrderReference(order)}</td>
-                      <td style={cellStyle}>{getCustomerName(order)}</td>
+                      <td style={cellStyle}>
+                        {getOrderReference(order)}
+                      </td>
+
+                      <td style={cellStyle}>
+                        {getCustomerName(order)}
+                      </td>
+
                       <td style={cellStyle}>
                         {formatDate(order.order_date)}
                       </td>
+
                       <td style={cellStyle}>
-                        {order.delivery_address}
-                        {order.delivery_instructions && <p>{order.delivery_instructions}</p>}
-                        {deliveryPoint(order) && <details><summary>Preview drop-off map</summary>
-                          <DeliveryMap markers={[{ ...deliveryPoint(order)!, label: 'Drop-off' }]} />
-                        </details>}
+                        {addressParts.addressLine || '—'}
                       </td>
+
+                      <td style={cellStyle}>
+                        {addressParts.barangay || '—'}
+                      </td>
+
+                      <td style={cellStyle}>
+                        {addressParts.city || '—'}
+                      </td>
+
+                      <td style={cellStyle}>
+                        {addressParts.province || '—'}
+                      </td>
+
+                      <td style={cellStyle}>
+                        {addressParts.others || '—'}
+                      </td>
+
+                      <td style={cellStyle}>
+                        {order.delivery_instructions && (
+                          <p>{order.delivery_instructions}</p>
+                        )}
+
+                        {point ? (
+                          <details>
+                            <summary>Preview drop-off map</summary>
+                            <DeliveryMap
+                              markers={[{ ...point, label: 'Drop-off' }]}
+                            />
+                          </details>
+                        ) : (
+                          !order.delivery_instructions && '—'
+                        )}
+                      </td>
+
                       <td style={cellStyle}>
                         ₱{Number(order.total_amount).toFixed(2)}
                       </td>
+
                       <td style={cellStyle}>
                         <select
                           aria-label={`Status for order ${getOrderReference(order)}`}
@@ -344,7 +437,7 @@ function Orders() {
             </table>
           </div>
         </>
-      ) : null}
+      )}
     </div>
   )
 }
@@ -362,6 +455,25 @@ const actionsStyle: React.CSSProperties = {
   marginBottom: '20px',
 }
 
+const filterContainerStyle: React.CSSProperties = {
+  display: 'flex',
+  flexWrap: 'wrap',
+  gap: '12px',
+  marginBottom: '20px',
+  alignItems: 'center',
+}
+
+const searchStyle: React.CSSProperties = {
+  flex: '1 1 280px',
+  minWidth: '200px',
+  padding: '10px 12px',
+  border: '1px solid var(--border)',
+  borderRadius: '5px',
+  backgroundColor: 'var(--surface)',
+  color: 'var(--text)',
+  font: 'inherit',
+}
+
 const buttonStyle: React.CSSProperties = {
   padding: '10px 16px',
   cursor: 'pointer',
@@ -373,7 +485,7 @@ const buttonStyle: React.CSSProperties = {
 
 const tableStyle: React.CSSProperties = {
   width: '100%',
-  minWidth: '850px',
+  minWidth: '1100px',
   borderCollapse: 'collapse',
   backgroundColor: 'var(--card)',
 }
@@ -406,15 +518,6 @@ const errorStyle: React.CSSProperties = {
 
 const successStyle: React.CSSProperties = {
   color: '#15803d',
-}
-
-const searchInputStyle: React.CSSProperties = {
-  padding: '10px 16px',
-  border: '1px solid var(--border)',
-  borderRadius: '5px',
-  backgroundColor: 'var(--surface)',
-  color: 'var(--text)',
-  minWidth: '250px',
 }
 
 export default Orders

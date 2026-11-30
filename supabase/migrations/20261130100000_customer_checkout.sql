@@ -8,7 +8,8 @@ where lower(btrim(name)) = 'sewage water' and price = 999999;
 -- Existing deployments may already generate an order reference.
 alter table public.orders
   add column if not exists order_reference text,
-  add column if not exists checkout_request_id uuid;
+  add column if not exists checkout_request_id uuid,
+  add column if not exists recipient_name text;
 
 create unique index if not exists orders_checkout_request_idx
   on public.orders (user_id, checkout_request_id)
@@ -38,13 +39,17 @@ create trigger guard_checkout_request_id
   before insert or update of checkout_request_id on public.orders
   for each row execute function public.guard_checkout_request_id();
 
+-- Replaces any earlier version of this function that didn't take a recipient.
+drop function if exists public.place_customer_order(uuid, text, jsonb, double precision, double precision, text);
+
 create or replace function public.place_customer_order(
   request_id uuid,
   address text,
   items jsonb,
   latitude double precision default null,
   longitude double precision default null,
-  instructions text default null
+  instructions text default null,
+  recipient text default null
 ) returns jsonb
 language plpgsql
 security definer
@@ -118,10 +123,10 @@ begin
   end if;
 
   insert into public.orders (
-    user_id, delivery_address, delivery_latitude, delivery_longitude,
+    user_id, recipient_name, delivery_address, delivery_latitude, delivery_longitude,
     delivery_instructions, total_amount, status, checkout_request_id
   ) values (
-    customer_id, btrim(address), latitude, longitude,
+    customer_id, nullif(btrim(recipient), ''), btrim(address), latitude, longitude,
     nullif(btrim(instructions), ''), total, 'pending', request_id
   )
   returning * into placed;
@@ -147,9 +152,9 @@ begin
 end;
 $$;
 
-revoke all on function public.place_customer_order(uuid, text, jsonb, double precision, double precision, text)
+revoke all on function public.place_customer_order(uuid, text, jsonb, double precision, double precision, text, text)
   from public, anon;
-grant execute on function public.place_customer_order(uuid, text, jsonb, double precision, double precision, text)
+grant execute on function public.place_customer_order(uuid, text, jsonb, double precision, double precision, text, text)
   to authenticated;
 
 -- Staff can cancel or reopen orders. Only orders placed through checkout have

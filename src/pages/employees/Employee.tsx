@@ -56,7 +56,6 @@ function EmployeeHome() {
     <div>
       <h1>Employee Dashboard</h1>
 
-      <h2>Orders</h2>
       <p>Manage customer orders and deliveries here.</p>
 
       <Link className="btn" to="/employee/orders">View Orders</Link>
