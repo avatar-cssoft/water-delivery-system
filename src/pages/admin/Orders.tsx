@@ -9,6 +9,7 @@ import { createPortal } from 'react-dom'
 import { Navigate } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
 import DispatchMap from '../../components/DispatchMap'
+import PaymentReview from '../../components/PaymentReview'
 
 type DeliveryEmployee = {
   id: string
@@ -675,6 +676,7 @@ export default function Orders() {
 
                         <td>
                           ₱{Number(order.total_amount).toFixed(2)}
+                          <PaymentReview orderId={order.id} />
                         </td>
 
                         <td>{formatStatus(order.status)}</td>

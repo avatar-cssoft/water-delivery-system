@@ -1,7 +1,8 @@
-import { act, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Product, ProductChange } from '../../lib/api/products'
+import { getCart } from '../../lib/cart'
 import Catalog from './Catalog'
 
 const { getProducts, unsubscribe, setPushChange } = vi.hoisted(() => ({
@@ -74,16 +75,9 @@ function cardFor(name: string) {
   return within(card)
 }
 
-function renderCatalog() {
-  return render(
-    <MemoryRouter>
-      <Catalog />
-    </MemoryRouter>,
-  )
-}
-
 describe('Catalog', () => {
   beforeEach(() => {
+    localStorage.clear()
     getProducts.mockReset()
     unsubscribe.mockReset()
     setPushChange.mockReset()
@@ -93,32 +87,32 @@ describe('Catalog', () => {
   it('shows each product with its name, price, and stock', async () => {
     getProducts.mockResolvedValue(products)
 
-    renderCatalog()
+    render(<MemoryRouter><Catalog /></MemoryRouter>)
 
     expect(
       await screen.findByRole('heading', {
-        name: 'Shop Water Products',
+        name: 'Avatar Water Station',
       }),
     ).toBeInTheDocument()
 
     const round = cardFor('Round gallon refill')
 
-    expect(round.getByText('Price: ₱30.00')).toBeInTheDocument()
-    expect(round.getByText('Stock: 12')).toBeInTheDocument()
+    expect(round.getByText('₱30.00 each')).toBeInTheDocument()
+    expect(round.getByText('In stock')).toBeInTheDocument()
 
     const slim = cardFor('Slim gallon refill')
 
-    expect(slim.getByText('Price: ₱35.00')).toBeInTheDocument()
-    expect(slim.getByText('Stock: 0')).toBeInTheDocument()
+    expect(slim.getByText('₱35.00 each')).toBeInTheDocument()
+    expect(slim.getByText('Out of stock')).toBeInTheDocument()
 
     expect(
-      slim.getByRole('button', { name: 'Add to Cart' }),
+      slim.getByRole('button', { name: /Add to Cart:/ }),
     ).toBeDisabled()
 
     const container = cardFor('New round container')
 
-    expect(container.getByText('Price: ₱250.00')).toBeInTheDocument()
-    expect(container.getByText('Stock: 3')).toBeInTheDocument()
+    expect(container.getByText('₱250.00 each')).toBeInTheDocument()
+    expect(container.getByText('Only 3 left')).toBeInTheDocument()
 
     expect(
       container.getByText('Includes the first refill'),
@@ -128,7 +122,7 @@ describe('Catalog', () => {
   it('shows one card per product', async () => {
     getProducts.mockResolvedValue(products)
 
-    renderCatalog()
+    render(<MemoryRouter><Catalog /></MemoryRouter>)
 
     await screen.findByRole('heading', {
       name: 'Round gallon refill',
@@ -137,10 +131,36 @@ describe('Catalog', () => {
     expect(screen.getAllByRole('article')).toHaveLength(3)
   })
 
+  it('adds an item and shows the cart count while the catalog stays open', async () => {
+    getProducts.mockResolvedValue(products)
+    render(<MemoryRouter><Catalog /></MemoryRouter>)
+
+    await screen.findByRole('heading', { name: 'Round gallon refill' })
+    fireEvent.click(cardFor('Round gallon refill').getByRole('button', { name: /Add to Cart:/ }))
+    expect(getCart()).toEqual([{ product: products[0], quantity: 1 }])
+    expect(screen.getByRole('status')).toHaveTextContent('Added')
+    expect(screen.getByRole('status')).toHaveTextContent('Added 1 × Round gallon refill')
+    expect(screen.getByRole('link', { name: /1 item · ₱30\.00.*View cart/ })).toHaveAttribute('href', '/cart')
+  })
+
+  it('hides unlisted products and stops at the available quantity', async () => {
+    getProducts.mockResolvedValue([
+      { ...products[0], stock: 1, containerSize: '1 Gallons' },
+      { ...products[1], listed: false },
+    ])
+    render(<MemoryRouter><Catalog /></MemoryRouter>)
+    const add = await screen.findByRole('button', { name: 'Add to Cart: Round gallon refill' })
+    expect(screen.queryByRole('heading', { name: 'Slim gallon refill' })).not.toBeInTheDocument()
+    expect(screen.getByText('1 gallon')).toBeInTheDocument()
+    fireEvent.click(add)
+    expect(add).toBeDisabled()
+    expect(getCart()[0].quantity).toBe(1)
+  })
+
   it('shows a loading message while products load', () => {
     getProducts.mockReturnValue(new Promise(() => {}))
 
-    renderCatalog()
+    render(<MemoryRouter><Catalog /></MemoryRouter>)
 
     expect(
       screen.getByText('Loading products...'),
@@ -150,7 +170,7 @@ describe('Catalog', () => {
   it('shows a message when there are no products', async () => {
     getProducts.mockResolvedValue([])
 
-    renderCatalog()
+    render(<MemoryRouter><Catalog /></MemoryRouter>)
 
     expect(
       await screen.findByText('No products available yet.'),
@@ -162,7 +182,7 @@ describe('Catalog', () => {
   it('shows an error when products fail to load', async () => {
     getProducts.mockRejectedValue(new Error('permission denied'))
 
-    renderCatalog()
+    render(<MemoryRouter><Catalog /></MemoryRouter>)
 
     expect(
       await screen.findByRole('alert'),
@@ -183,7 +203,7 @@ describe('Catalog live updates', () => {
   it('shows a product added elsewhere without a refresh', async () => {
     getProducts.mockResolvedValue([])
 
-    renderCatalog()
+    render(<MemoryRouter><Catalog /></MemoryRouter>)
 
     await screen.findByText('No products available yet.')
 
@@ -204,14 +224,14 @@ describe('Catalog live updates', () => {
 
     const card = cardFor('Slim container')
 
-    expect(card.getByText('Price: ₱240.00')).toBeInTheDocument()
-    expect(card.getByText('Stock: 5')).toBeInTheDocument()
+    expect(card.getByText('₱240.00 each')).toBeInTheDocument()
+    expect(card.getByText('Only 5 left')).toBeInTheDocument()
   })
 
   it('updates price and stock when a product is edited', async () => {
     getProducts.mockResolvedValue(products)
 
-    renderCatalog()
+    render(<MemoryRouter><Catalog /></MemoryRouter>)
 
     await screen.findByRole('heading', {
       name: 'Round gallon refill',
@@ -231,11 +251,11 @@ describe('Catalog live updates', () => {
 
     const round = cardFor('Round gallon refill')
 
-    expect(round.getByText('Price: ₱32.00')).toBeInTheDocument()
-    expect(round.getByText('Stock: 0')).toBeInTheDocument()
+    expect(round.getByText('₱32.00 each')).toBeInTheDocument()
+    expect(round.getByText('Out of stock')).toBeInTheDocument()
 
     expect(
-      round.getByRole('button', { name: 'Add to Cart' }),
+      round.getByRole('button', { name: /Add to Cart:/ }),
     ).toBeDisabled()
 
     expect(screen.getAllByRole('article')).toHaveLength(3)
@@ -244,7 +264,7 @@ describe('Catalog live updates', () => {
   it('removes a deleted product', async () => {
     getProducts.mockResolvedValue(products)
 
-    renderCatalog()
+    render(<MemoryRouter><Catalog /></MemoryRouter>)
 
     await screen.findByRole('heading', {
       name: 'Round gallon refill',
@@ -275,7 +295,7 @@ describe('Catalog live updates', () => {
       }),
     )
 
-    renderCatalog()
+    render(<MemoryRouter><Catalog /></MemoryRouter>)
 
     act(() => {
       pushChange({
@@ -294,11 +314,11 @@ describe('Catalog live updates', () => {
 
     const slim = cardFor('Slim gallon refill')
 
-    expect(slim.getByText('Stock: 8')).toBeInTheDocument()
+    expect(slim.getByText('In stock')).toBeInTheDocument()
 
     expect(
       slim.getByRole('button', {
-        name: 'Add to Cart',
+        name: /Add to Cart:/,
       }),
     ).toBeEnabled()
   })
@@ -306,7 +326,7 @@ describe('Catalog live updates', () => {
   it('stops listening when the page is closed', async () => {
     getProducts.mockResolvedValue(products)
 
-    const { unmount } = renderCatalog()
+    const { unmount } = render(<MemoryRouter><Catalog /></MemoryRouter>)
 
     await screen.findByRole('heading', {
       name: 'Round gallon refill',
@@ -315,5 +335,63 @@ describe('Catalog live updates', () => {
     unmount()
 
     expect(unsubscribe).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('Catalog marketplace details', () => {
+  beforeEach(() => {
+    localStorage.clear()
+    getProducts.mockReset()
+  })
+
+  it('labels refills and new containers and reminds customers to have their empty ready', async () => {
+    getProducts.mockResolvedValue([
+      products[0],
+      { ...products[2], kind: 'new_container' },
+    ])
+    render(<MemoryRouter><Catalog /></MemoryRouter>)
+    await screen.findByRole('heading', { name: 'Round gallon refill', level: 2 })
+    expect(cardFor('Round gallon refill').getByText('Refill')).toBeInTheDocument()
+    expect(cardFor('Round gallon refill').getByText(/Have your empty jug ready/)).toBeInTheDocument()
+    expect(cardFor('New round container').getByText('New container with water')).toBeInTheDocument()
+    expect(cardFor('New round container').queryByText(/Have your empty jug ready/)).not.toBeInTheDocument()
+  })
+
+  it('shows the bulk price in the catalog and the price the cart is at', async () => {
+    getProducts.mockResolvedValue([{
+      ...products[0],
+      tiers: [{ minQuantity: 5, unitPrice: 28 }],
+    }])
+    render(<MemoryRouter><Catalog /></MemoryRouter>)
+    await screen.findByRole('heading', { name: 'Round gallon refill', level: 2 })
+    expect(cardFor('Round gallon refill').getByText('5+ at ₱28.00 each (bulk price)')).toBeInTheDocument()
+  })
+
+  it('groups each stepper and moves focus to Add when the last unit is removed', async () => {
+    getProducts.mockResolvedValue([products[0]])
+    render(<MemoryRouter><Catalog /></MemoryRouter>)
+    await screen.findByRole('heading', { name: 'Round gallon refill', level: 2 })
+    expect(screen.getByRole('group', { name: 'Round gallon refill quantity' })).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add to Cart: Round gallon refill' }))
+    const remove = screen.getByRole('button', { name: 'Remove one Round gallon refill' })
+    remove.focus()
+    fireEvent.click(remove)
+
+    const add = await screen.findByRole('button', { name: 'Add to Cart: Round gallon refill' })
+    expect(add).toHaveTextContent('Add')
+    expect(add).toHaveFocus()
+  })
+
+  it('stops at the per-line cap and explains why in text', async () => {
+    getProducts.mockResolvedValue([{ ...products[0], stock: 200 }])
+    render(<MemoryRouter><Catalog /></MemoryRouter>)
+    await screen.findByRole('heading', { name: 'Round gallon refill', level: 2 })
+    for (let unit = 0; unit < 50; unit += 1) {
+      fireEvent.click(screen.getByRole('button', { name: 'Add to Cart: Round gallon refill' }))
+    }
+    expect(getCart()[0].quantity).toBe(50)
+    expect(screen.getByRole('button', { name: 'Add to Cart: Round gallon refill' })).toBeDisabled()
+    expect(screen.getByText('You can order at most 50 at a time.')).toBeInTheDocument()
   })
 })

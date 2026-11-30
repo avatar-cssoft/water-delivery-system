@@ -64,9 +64,9 @@ describe('UserAccounts profile editing', () => {
       </MemoryRouter>,
     )
 
-    await screen.findByText(/First Name:/)
-    expect(screen.getByText(/Middle Initial:/)).toBeInTheDocument()
-    expect(screen.getByText(/Last Name:/)).toBeInTheDocument()
+    await screen.findByText('Jane B. Doe')
+    expect(screen.getByText('Name')).toBeInTheDocument()
+    expect(screen.getByText('1 Old Street')).toBeInTheDocument()
     expect(screen.getByText(/\+63 999 305 3242/)).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: 'Edit Profile' }))
@@ -174,7 +174,7 @@ describe('UserAccounts profile editing', () => {
       </MemoryRouter>,
     )
 
-    await screen.findByText(/First Name:/)
+    await screen.findByText('Jane B. Doe')
     fireEvent.click(screen.getByRole('button', { name: 'Edit Profile' }))
     fireEvent.change(screen.getByLabelText('Middle Initial (optional)'), {
       target: { value: '' },
@@ -205,7 +205,7 @@ describe('UserAccounts profile editing', () => {
       </MemoryRouter>,
     )
 
-    await screen.findByText(/First Name:/)
+    await screen.findByText('Jane B. Doe')
     fireEvent.click(screen.getByRole('button', { name: 'Edit Profile' }))
     fireEvent.change(screen.getByLabelText('First Name'), {
       target: { value: 'MIKE' },
@@ -238,7 +238,7 @@ describe('UserAccounts profile editing', () => {
       </MemoryRouter>,
     )
 
-    await screen.findByText(/First Name:/)
+    await screen.findByText('Jane B. Doe')
     fireEvent.click(screen.getByRole('button', { name: 'Edit Profile' }))
     fireEvent.change(screen.getByLabelText('First Name'), {
       target: { value: 'Janet' },
@@ -285,7 +285,7 @@ describe('UserAccounts profile editing', () => {
       </MemoryRouter>,
     )
 
-    await screen.findByText(/First Name:/)
+    await screen.findByText('Jane B. Doe')
     fireEvent.click(screen.getByRole('button', { name: 'Edit Profile' }))
     fireEvent.change(screen.getByLabelText('First Name'), {
       target: { value: 'Janet' },
@@ -311,7 +311,7 @@ describe('UserAccounts profile editing', () => {
       </MemoryRouter>,
     )
 
-    await screen.findByText(/First Name:/)
+    await screen.findByText('Jane B. Doe')
     fireEvent.click(screen.getByRole('button', { name: 'Edit Profile' }))
     fireEvent.change(screen.getByLabelText('First Name'), {
       target: { value: 'Janet' },
@@ -340,7 +340,7 @@ describe('UserAccounts profile editing', () => {
       </MemoryRouter>,
     )
 
-    await screen.findByText(/First Name:/)
+    await screen.findByText('Jane B. Doe')
     fireEvent.click(screen.getByRole('button', { name: 'Edit Profile' }))
     fireEvent.change(screen.getByLabelText('First Name'), {
       target: { value: 'Janet' },
@@ -361,7 +361,7 @@ describe('UserAccounts profile editing', () => {
       </MemoryRouter>,
     )
 
-    await screen.findByText(/First Name:/)
+    await screen.findByText('Jane B. Doe')
     fireEvent.click(screen.getByRole('button', { name: 'Edit Profile' }))
     fireEvent.change(screen.getByLabelText('First Name'), {
       target: { value: 'Jane1' },
@@ -393,7 +393,7 @@ describe('UserAccounts profile editing', () => {
       </MemoryRouter>,
     )
 
-    await screen.findByText(/First Name:/)
+    await screen.findByText('Jane B. Doe')
     vi.useFakeTimers()
     fireEvent.click(screen.getByRole('button', { name: 'Edit Profile' }))
     fireEvent.change(screen.getByLabelText('First Name'), {

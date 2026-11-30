@@ -1,3 +1,4 @@
+import ProductPhotoPlaceholder from '../../components/ProductPhotoPlaceholder'
 import { useEffect, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import { appPath } from '../../lib/navigation'
@@ -9,6 +10,7 @@ type Product = {
   price: number
   stock: number
   container_size: string
+  is_listed?: boolean
 }
 
 function Products() {
@@ -21,6 +23,7 @@ function Products() {
   const [stock, setStock] = useState('')
   const [containerAmount, setContainerAmount] = useState('')
   const [containerUnit, setContainerUnit] = useState('Gallons')
+  const [listed, setListed] = useState(true)
 
   const [editingProduct, setEditingProduct] = useState<Product | null>(null)
   const [showForm, setShowForm] = useState(false)
@@ -66,6 +69,7 @@ function Products() {
     setStock('')
     setContainerAmount('')
     setContainerUnit('Gallons')
+    setListed(true)
     setEditingProduct(null)
     setShowForm(false)
   }
@@ -81,6 +85,7 @@ function Products() {
       price: Number(price),
       stock: Number(stock),
       container_size: containerSize,
+      ...(!listed && { is_listed: false }),
     })
 
     if (error) {
@@ -102,6 +107,7 @@ function Products() {
     setDescription(product.description || '')
     setPrice(String(product.price))
     setStock(String(product.stock))
+    setListed(product.is_listed !== false)
 
     const parts = product.container_size.split(' ')
 
@@ -133,6 +139,7 @@ function Products() {
         price: Number(price),
         stock: Number(stock),
         container_size: containerSize,
+        ...((editingProduct.is_listed !== undefined || !listed) && { is_listed: listed }),
       })
       .eq('id', editingProduct.id)
 
@@ -164,7 +171,10 @@ function Products() {
 
     if (error) {
       console.error(error)
-      alert(error.message)
+      // 23503: the product is on past orders, which must keep their history lines.
+      alert(error.code === '23503'
+        ? 'This product is on past orders, so it can’t be deleted. Edit it and untick Listed to hide it from customers instead.'
+        : error.message)
       return
     }
 
@@ -175,40 +185,35 @@ function Products() {
 
   return (
     <div>
-      <h1>Water Delivery System</h1>
+      <h1>Products</h1>
 
-      <h2>Products</h2>
+      <div className="flex flex-wrap gap-3">
+        <button onClick={() => (window.location.href = appPath('/admin'))}>
+          Back to Admin Dashboard
+        </button>
 
-      <button onClick={() => (window.location.href = appPath('/admin'))}>
-        Back to Admin Dashboard
-      </button>
 
-      <br />
-      <br />
-
-      <button
-        onClick={() => {
-          if (showForm) {
-            resetForm()
-          } else {
-            setShowForm(true)
-          }
-        }}
-      >
-        {showForm ? 'Cancel' : 'Add Product'}
-      </button>
-
-      <br />
-      <br />
+        <button
+          onClick={() => {
+            if (showForm) {
+              resetForm()
+            } else {
+              setShowForm(true)
+            }
+          }}
+        >
+          {showForm ? 'Cancel' : 'Add Product'}
+        </button>
+      </div>
 
       {showForm && (
-        <form onSubmit={editingProduct ? saveProduct : addProduct}>
-          <h3>{editingProduct ? 'Edit Product' : 'Add Product'}</h3>
+        <form className="product-editor" onSubmit={editingProduct ? saveProduct : addProduct}>
+          <h2>{editingProduct ? 'Edit Product' : 'Add Product'}</h2>
 
           <div>
-            <label>Product Name</label>
-            <br />
+            <label htmlFor="product-name">Product Name</label>
             <input
+              id="product-name"
               type="text"
               value={name}
               onChange={(e) => setName(e.target.value)}
@@ -216,23 +221,19 @@ function Products() {
             />
           </div>
 
-          <br />
-
           <div>
-            <label>Description</label>
-            <br />
+            <label htmlFor="product-description">Description (include what comes with the refill)</label>
             <textarea
+              id="product-description"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
             />
           </div>
 
-          <br />
-
           <div>
-            <label>Price</label>
-            <br />
+            <label htmlFor="product-price">Price</label>
             <input
+              id="product-price"
               type="number"
               step="0.01"
               min="0"
@@ -242,12 +243,10 @@ function Products() {
             />
           </div>
 
-          <br />
-
           <div>
-            <label>Stock</label>
-            <br />
+            <label htmlFor="product-stock">Stock</label>
             <input
+              id="product-stock"
               type="number"
               min="0"
               value={stock}
@@ -256,13 +255,11 @@ function Products() {
             />
           </div>
 
-          <br />
-
           <div>
-            <label>Container Size</label>
-            <br />
+            <label htmlFor="product-size">Container Size</label>
 
             <input
+              id="product-size"
               type="number"
               min="0"
               step="0.01"
@@ -271,7 +268,12 @@ function Products() {
               required
             />
 
+          </div>
+
+          <div>
+            <label htmlFor="container-unit">Container unit</label>
             <select
+              id="container-unit"
               value={containerUnit}
               onChange={(e) => setContainerUnit(e.target.value)}
             >
@@ -281,7 +283,10 @@ function Products() {
             </select>
           </div>
 
-          <br />
+          <label className="product-listing-option">
+            <input type="checkbox" checked={listed} onChange={event => setListed(event.target.checked)} />
+            Show in customer catalog
+          </label>
 
           <button type="submit">
             {editingProduct ? 'Save Changes' : 'Add Product'}
@@ -321,7 +326,12 @@ function Products() {
             {products.map((product) => (
               <tr key={product.id}>
                 <td>{product.id}</td>
-                <td>{product.name}</td>
+                <td>
+                  <div className="inventory-product">
+                    <ProductPhotoPlaceholder />
+                    <div>{product.name}{product.is_listed === false && <p>Hidden from catalog</p>}</div>
+                  </div>
+                </td>
                 <td>{product.description || 'No description'}</td>
                 <td>{product.container_size}</td>
                 <td>₱{Number(product.price).toFixed(2)}</td>

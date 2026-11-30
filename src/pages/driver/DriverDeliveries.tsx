@@ -4,6 +4,8 @@ import { supabase } from '../../lib/supabase'
 import DeliveryMap from '../../components/DeliveryMap'
 import { deliveryPoint, directionsUrl } from '../../lib/deliveryMap'
 import RiderTracking from '../../components/RiderTracking'
+import { firstName } from '../../lib/orders'
+import { primaryStation } from '../../lib/stations'
 
 type Delivery = {
   id: number
@@ -29,14 +31,12 @@ type Order = {
   cancellation_reason?: string | null
   requested_delivery_window_start?: string | null
   requested_delivery_window_end?: string | null
-  customer_phone?: string
-}
-
-type CustomerProfile = {
-  id: string
-  phone: string
-  first_name?: string | null
-  last_name?: string | null
+  landmark?: string | null
+  barangay?: string | null
+  floors?: number | null
+  empties_to_collect?: number | null
+  payment_method?: string | null
+  payment_status?: string | null
 }
 
 type AssignedOrder = {
@@ -45,6 +45,9 @@ type AssignedOrder = {
 }
 
 type PageState = 'loading' | 'ready' | 'login' | 'error'
+
+// The station's own line, never a rider's or customer's personal number.
+const STATION_PHONE = primaryStation.phone
 
 function formatStatus(status: string) {
   return status.replaceAll('_', ' ').toUpperCase()
@@ -154,7 +157,6 @@ export default function DriverDeliveries() {
 
         const deliveries = (deliveryData ?? []) as Delivery[]
         let orders: Order[] = []
-        let customerProfiles: CustomerProfile[] = []
 
         if (deliveries.length > 0) {
           const { data: orderData, error: ordersError } = await supabase
@@ -167,32 +169,10 @@ export default function DriverDeliveries() {
 
           if (ordersError) throw ordersError
           orders = (orderData ?? []) as Order[]
-
-          const customerIds = [...new Set(orders.map((order) => order.user_id))]
-          if (customerIds.length > 0) {
-            const { data: customerData, error: customersError } = await supabase
-              .from('profiles')
-              .select('id, phone, first_name, last_name')
-              .in('id', customerIds)
-
-            if (customersError) throw customersError
-            customerProfiles = (customerData ?? []) as CustomerProfile[]
-          }
         }
 
         if (!cancelled) {
           const ordersById = new Map(orders.map((order) => [order.id, order]))
-          const phoneByCustomerId = new Map(
-            customerProfiles.map((profile) => [profile.id, profile.phone]),
-          )
-          const nameByCustomerId = new Map(
-            customerProfiles.map((profile) => [
-              profile.id,
-              [profile.first_name, profile.last_name]
-                .filter(Boolean)
-                .join(' '),
-            ]),
-          )
           setAssignedOrders(
             deliveries.map((delivery) => {
               const order = ordersById.get(delivery.order_id)
@@ -201,10 +181,8 @@ export default function DriverDeliveries() {
                 order: order
                   ? {
                       ...order,
-                      customer_phone: phoneByCustomerId.get(order.user_id),
-                      customer_name:
-                        order.recipient_name?.trim() ||
-                        nameByCustomerId.get(order.user_id),
+                      // Riders see a first name only, never a surname or a personal number.
+                      customer_name: firstName(order.recipient_name),
                     }
                   : undefined,
               }
@@ -335,22 +313,52 @@ export default function DriverDeliveries() {
                       {order?.delivery_address ?? 'Order details unavailable'}
                     </dd>
                   </div>
+                  {order?.barangay && (
+                    <div>
+                      <dt>Barangay</dt>
+                      <dd style={styles.orderDetailValue}>{order.barangay}</dd>
+                    </div>
+                  )}
+                  {order?.landmark && (
+                    <div style={styles.deliveryAddressItem}>
+                      <dt>Landmark</dt>
+                      <dd style={styles.orderDetailValue}><strong>{order.landmark}</strong></dd>
+                    </div>
+                  )}
+                  {(order?.floors ?? 0) > 0 && (
+                    <div>
+                      <dt>Floors up</dt>
+                      <dd style={styles.orderDetailValue}>{order?.floors}</dd>
+                    </div>
+                  )}
+                  {(order?.empties_to_collect ?? 0) > 0 && (
+                    <div>
+                      <dt>Empty jugs to collect</dt>
+                      <dd style={styles.orderDetailValue}>{order?.empties_to_collect}</dd>
+                    </div>
+                  )}
+                  {order?.payment_method && (
+                    <div>
+                      <dt>Payment</dt>
+                      <dd style={styles.orderDetailValue}>
+                        {order.payment_method === 'cod'
+                          ? 'Collect cash on delivery'
+                          : order.payment_status === 'paid' ? 'Already paid' : 'Not confirmed yet, ask the station'}
+                      </dd>
+                    </div>
+                  )}
                   <div>
-                    <dt>Customer phone</dt>
+                    <dt>Customer</dt>
                     <dd style={styles.orderDetailValue}>
-                      {order?.customer_phone ? (
-                        <a href={`tel:${order.customer_phone}`}>
-                          {order.customer_phone}
-                        </a>
-                      ) : (
-                        'Not available'
-                      )}
+                      {order?.customer_name || 'Not available'}
                     </dd>
                   </div>
                   <div>
-                    <dt>Recipient name</dt>
+                    <dt>Call about this order</dt>
                     <dd style={styles.orderDetailValue}>
-                      {order?.customer_name || 'Not available'}
+                      {STATION_PHONE ? (
+                        <a href={`tel:${STATION_PHONE}`}>Station: {STATION_PHONE}</a>
+                      ) : 'Contact the station'}
                     </dd>
                   </div>
                   {!isClosedOrder(order?.status) && !cancellationDrafts[delivery.id] && (

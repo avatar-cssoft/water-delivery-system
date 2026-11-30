@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom'
 import { useEffect, useState } from 'react'
 
 import { getCurrentUserRole } from '../../lib/api/auth'
@@ -65,18 +66,6 @@ function Admin() {
     checkAdmin()
   }, [])
 
-  const handleLogout = async () => {
-    const { error: logoutError } =
-      await supabase.auth.signOut()
-
-    if (logoutError) {
-      setError('Could not log out.')
-      return
-    }
-
-    window.location.href = appPath('/')
-  }
-
   if (loading) {
     return <p>Checking admin access...</p>
   }
@@ -101,84 +90,15 @@ function Admin() {
   }
 
   return (
-    <div>
-      <h1>Water Delivery System</h1>
-
-      <h2>Admin Dashboard</h2>
-
+    <main>
+      <h1>Admin Dashboard</h1>
       <p>Welcome, {name}!</p>
-
-      <button
-        type="button"
-        onClick={handleLogout}
-      >
-        Logout
-      </button>
-
-      <hr />
-
-      <h3>Admin Controls</h3>
-
-      <div className="admin-controls">
-        <button
-          type="button"
-          onClick={() => {
-            window.location.href =
-              appPath('/admin/products')
-          }}
-        >
-          Products
-        </button>
-
-        <button
-          type="button"
-          onClick={() => {
-            window.location.href =
-              appPath('/admin/employees')
-          }}
-        >
-          Employees
-        </button>
-
-        <button
-          type="button"
-          onClick={() => {
-            window.location.href =
-              appPath('/admin/users')
-          }}
-        >
-          Users
-        </button>
-
-        <button
-          type="button"
-          onClick={() => {
-            window.location.href =
-              appPath('/admin/orders')
-          }}
-        >
-          Orders
-        </button>
-
-        <button
-          type="button"
-          onClick={() => {
-            window.location.href =
-              appPath('/admin/ai')
-          }}
-        >
-          AI Assistant
-        </button>
-      </div>
-
-      <hr />
-
-      <h3>Coming Soon</h3>
-
-      <p>
-        More admin features will be added here.
-      </p>
-    </div>
+      <nav className="staff-tools" aria-label="Admin tools">
+        <Link to="/admin/orders">Orders</Link>
+        <Link to="/admin/products">Products</Link>
+        <Link to="/admin/employees">Employees</Link>
+      </nav>
+    </main>
   )
 }
 

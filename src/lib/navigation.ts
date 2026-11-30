@@ -7,3 +7,15 @@ export function appPath(path: string): string {
 export function navigateTo(path: string): void {
   window.location.assign(appPath(path))
 }
+
+// Where a customer lands after logging in when there's no ?next= to return to.
+export const DEFAULT_CUSTOMER_DESTINATION = '/'
+
+export function customerLoginPath(destination: string): string {
+  return `/login?${new URLSearchParams({ next: destination })}`
+}
+
+export function customerLoginDestination(search: string): string {
+  const next = new URLSearchParams(search).get('next')
+  return next && /^\/(checkout|orders(?:\/[1-9]\d*\/track)?)$/.test(next) ? next : DEFAULT_CUSTOMER_DESTINATION
+}

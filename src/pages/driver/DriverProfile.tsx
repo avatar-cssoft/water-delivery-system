@@ -61,10 +61,8 @@ const DriverDashboard: React.FC = () => {
 
 const styles: Record<string, React.CSSProperties> = {
   container: {
-    padding: "30px",
-    minHeight: "100vh",
+    padding: "clamp(1rem, 3vw, 2rem)",
     backgroundColor: "var(--bg)",
-    fontFamily: "Arial, sans-serif",
   },
   header: {
     display: "flex",
