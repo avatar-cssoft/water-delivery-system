@@ -5,6 +5,7 @@ import { LIMITS, normalizeMobile, validateName } from '../../lib/validation/regi
 import { supabase } from '../../lib/supabase'
 import { appPath } from '../../lib/navigation'
 import { ErrorCard, FieldError, Skeleton } from '../../components/Feedback'
+import PrivacyControls from '../../components/PrivacyControls'
 
 type Profile = {
   id: string
@@ -352,6 +353,7 @@ function UserAccounts() {
               </button>
             </div>
           </section>
+          {['user', 'customer'].includes(profile.role) && <PrivacyControls userId={profile.id} />}
           <nav className="settings-list" aria-label="Account">
             <Link className="settings-action" to="/account/address-logbook">
               Saved addresses

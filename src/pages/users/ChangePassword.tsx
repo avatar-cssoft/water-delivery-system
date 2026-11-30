@@ -111,6 +111,14 @@ export default function ChangePassword() {
         return
       }
 
+      // A changed password should sign out every other device, in case one was lost or shared.
+      // Best effort: the password is already changed if this fails.
+      try {
+        await supabase.auth.signOut?.({ scope: 'others' })
+      } catch {
+        // Nothing to undo.
+      }
+
       setCurrentPassword('')
       setNewPassword('')
       setConfirmation('')

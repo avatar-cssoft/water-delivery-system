@@ -53,6 +53,8 @@ function AddressLogbook() {
   const [form, setForm] = useState(initialForm)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
+  // The form field the last validation error is about, for aria-invalid and focus.
+  const [invalidField, setInvalidField] = useState<string | null>(null)
   const [reloadKey, setReloadKey] = useState(0)
   const [loadFailed, setLoadFailed] = useState(false)
 
@@ -184,9 +186,15 @@ function AddressLogbook() {
     e.preventDefault()
     setError('')
 
+    setInvalidField(null)
     const validation = validateSavedAddress(form)
     if (!validation.ok) {
       setError(validation.error)
+      if (validation.field) {
+        setInvalidField(validation.field)
+        const control = (e.currentTarget as HTMLFormElement).elements.namedItem(validation.field)
+        if (control instanceof HTMLElement) control.focus()
+      }
       return
     }
 
@@ -366,6 +374,7 @@ function AddressLogbook() {
               Recipient Name
               <input
                 name="recipient_name"
+                aria-invalid={invalidField === 'recipient_name' ? true : undefined}
                 value={form.recipient_name}
                 onChange={handleChange}
                 autoComplete="name"
@@ -379,6 +388,7 @@ function AddressLogbook() {
               <input
                 type="tel"
                 name="phone"
+                aria-invalid={invalidField === 'phone' ? true : undefined}
                 value={form.phone}
                 onChange={handleChange}
                 autoComplete="tel"
@@ -407,6 +417,8 @@ function AddressLogbook() {
               House Number / Street
               <input
                 name="address_line"
+                aria-invalid={invalidField === 'address_line' ? true : undefined}
+                autoComplete="address-line1"
                 value={form.address_line}
                 onChange={handleChange}
                 maxLength={255}
@@ -418,6 +430,8 @@ function AddressLogbook() {
               Barangay
               <input
                 name="barangay"
+                aria-invalid={invalidField === 'barangay' ? true : undefined}
+                autoComplete="address-level3"
                 value={form.barangay}
                 onChange={handleChange}
                 maxLength={100}
@@ -429,6 +443,8 @@ function AddressLogbook() {
               City / Municipality
               <input
                 name="city"
+                aria-invalid={invalidField === 'city' ? true : undefined}
+                autoComplete="address-level2"
                 value={form.city}
                 onChange={handleChange}
                 maxLength={100}
@@ -440,6 +456,8 @@ function AddressLogbook() {
               Province
               <input
                 name="province"
+                aria-invalid={invalidField === 'province' ? true : undefined}
+                autoComplete="address-level1"
                 value={form.province}
                 onChange={handleChange}
                 maxLength={100}
@@ -451,6 +469,8 @@ function AddressLogbook() {
               Postal Code (Optional, 4 digits)
               <input
                 name="postal_code"
+                aria-invalid={invalidField === 'postal_code' ? true : undefined}
+                autoComplete="postal-code"
                 value={form.postal_code}
                 onChange={handleChange}
                 inputMode="numeric"

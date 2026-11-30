@@ -337,3 +337,61 @@ describe('Catalog live updates', () => {
     expect(unsubscribe).toHaveBeenCalledTimes(1)
   })
 })
+
+describe('Catalog marketplace details', () => {
+  beforeEach(() => {
+    localStorage.clear()
+    getProducts.mockReset()
+  })
+
+  it('labels refills and new containers and reminds customers to have their empty ready', async () => {
+    getProducts.mockResolvedValue([
+      products[0],
+      { ...products[2], kind: 'new_container' },
+    ])
+    render(<MemoryRouter><Catalog /></MemoryRouter>)
+    await screen.findByRole('heading', { name: 'Round gallon refill', level: 2 })
+    expect(cardFor('Round gallon refill').getByText('Refill')).toBeInTheDocument()
+    expect(cardFor('Round gallon refill').getByText(/Have your empty jug ready/)).toBeInTheDocument()
+    expect(cardFor('New round container').getByText('New container with water')).toBeInTheDocument()
+    expect(cardFor('New round container').queryByText(/Have your empty jug ready/)).not.toBeInTheDocument()
+  })
+
+  it('shows the bulk price in the catalog and the price the cart is at', async () => {
+    getProducts.mockResolvedValue([{
+      ...products[0],
+      tiers: [{ minQuantity: 5, unitPrice: 28 }],
+    }])
+    render(<MemoryRouter><Catalog /></MemoryRouter>)
+    await screen.findByRole('heading', { name: 'Round gallon refill', level: 2 })
+    expect(cardFor('Round gallon refill').getByText('5+ at ₱28.00 each (bulk price)')).toBeInTheDocument()
+  })
+
+  it('groups each stepper and moves focus to Add when the last unit is removed', async () => {
+    getProducts.mockResolvedValue([products[0]])
+    render(<MemoryRouter><Catalog /></MemoryRouter>)
+    await screen.findByRole('heading', { name: 'Round gallon refill', level: 2 })
+    expect(screen.getByRole('group', { name: 'Round gallon refill quantity' })).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add to Cart: Round gallon refill' }))
+    const remove = screen.getByRole('button', { name: 'Remove one Round gallon refill' })
+    remove.focus()
+    fireEvent.click(remove)
+
+    const add = await screen.findByRole('button', { name: 'Add to Cart: Round gallon refill' })
+    expect(add).toHaveTextContent('Add')
+    expect(add).toHaveFocus()
+  })
+
+  it('stops at the per-line cap and explains why in text', async () => {
+    getProducts.mockResolvedValue([{ ...products[0], stock: 200 }])
+    render(<MemoryRouter><Catalog /></MemoryRouter>)
+    await screen.findByRole('heading', { name: 'Round gallon refill', level: 2 })
+    for (let unit = 0; unit < 50; unit += 1) {
+      fireEvent.click(screen.getByRole('button', { name: 'Add to Cart: Round gallon refill' }))
+    }
+    expect(getCart()[0].quantity).toBe(50)
+    expect(screen.getByRole('button', { name: 'Add to Cart: Round gallon refill' })).toBeDisabled()
+    expect(screen.getByText('You can order at most 50 at a time.')).toBeInTheDocument()
+  })
+})

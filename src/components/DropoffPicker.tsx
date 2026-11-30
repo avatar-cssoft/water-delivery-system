@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState } from 'react'
 import DeliveryMap from './DeliveryMap'
 import type { Point } from '../lib/deliveryMap'
+import { POOR_ACCURACY_METERS } from '../lib/geo'
 
 export default function DropoffPicker({ point, onChange }: {
   point: Point | null
@@ -9,6 +10,8 @@ export default function DropoffPicker({ point, onChange }: {
   const [open, setOpen] = useState(false)
   const [draft, setDraft] = useState<Point | null>(null)
   const [message, setMessage] = useState('')
+  // How close the device says its last location reading is, in metres.
+  const [accuracy, setAccuracy] = useState<number | null>(null)
   const locationRequest = useRef(0)
   // A stable list, so the preview map isn't re-fitted on every keystroke around it.
   const preview = useMemo(() => point ? [{ ...point, label: 'Drop-off' }] : [], [point])
@@ -28,6 +31,7 @@ export default function DropoffPicker({ point, onChange }: {
     navigator.geolocation.getCurrentPosition(({ coords }) => {
       if (request !== locationRequest.current) return
       setDraft({ latitude: coords.latitude, longitude: coords.longitude })
+      setAccuracy(Number.isFinite(coords.accuracy) ? Math.round(coords.accuracy) : null)
       setMessage('')
     }, () => {
       if (request === locationRequest.current) setMessage('Location unavailable. Choose a point on the map or use the written address.')
@@ -36,7 +40,7 @@ export default function DropoffPicker({ point, onChange }: {
 
   return (
     <div className="delivery-panel dropoff-picker">
-      <button className="btn btn-secondary" type="button" onClick={() => { setDraft(point); setMessage(''); setOpen(true) }}>
+      <button className="btn btn-secondary" type="button" onClick={() => { setDraft(point); setAccuracy(null); setMessage(''); setOpen(true) }}>
         {point ? 'Adjust drop-off pin' : 'Set drop-off pin (optional)'}
       </button>
       {point && <button className="btn btn-secondary" type="button" onClick={() => { onChange(null); close() }}>Remove pin</button>}
@@ -51,12 +55,19 @@ export default function DropoffPicker({ point, onChange }: {
           onPick={value => {
             locationRequest.current += 1
             setMessage('Pin positioned. Choose Confirm pin to save it.')
+            setAccuracy(null)
             setDraft(value)
           }} />
         <button className="btn btn-secondary" type="button" onClick={locate}>Use my location</button>
         <button className="btn" type="button" disabled={!draft} onClick={() => { onChange(draft); close() }}>Confirm pin</button>
         <button className="btn btn-secondary" type="button" onClick={close}>Cancel pin edit</button>
         {message && <p role="status">{message}</p>}
+        {accuracy !== null && (
+          <p role="status" className={accuracy > POOR_ACCURACY_METERS ? 'field-warning' : undefined}>
+            Location accurate to about ±{accuracy} m.
+            {accuracy > POOR_ACCURACY_METERS && ' That’s not very precise. Check the pin sits on your entrance, or move it on the map, before you confirm.'}
+          </p>
+        )}
       </>}
     </div>
   )

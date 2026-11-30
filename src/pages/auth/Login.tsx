@@ -4,6 +4,7 @@ import type { FormEvent } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
 import { appPath, customerLoginDestination, DEFAULT_CUSTOMER_DESTINATION } from '../../lib/navigation'
+import { describeLoginError } from '../../lib/authErrors'
 import { FieldError } from '../../components/Feedback'
 import Wordmark from '../../components/Wordmark'
 
@@ -32,9 +33,8 @@ function Login() {
         })
 
       if (loginError) {
-        setError(loginError.code === 'invalid_credentials'
-          ? 'The email or password is incorrect. Check both and try again.'
-          : 'We couldn’t log you in. Check your connection and try again.')
+        setError(describeLoginError(loginError))
+        document.getElementById('email')?.focus()
         return
       }
 
@@ -115,6 +115,9 @@ function Login() {
               id="email"
               type="email"
               autoComplete="username"
+              inputMode="email"
+              aria-invalid={error ? true : undefined}
+              aria-describedby={error ? 'login-error' : undefined}
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               required
@@ -131,6 +134,7 @@ function Login() {
                 id="password"
                 type={showPassword ? "text" : "password"}
                 autoComplete="current-password"
+                aria-invalid={error ? true : undefined}
                 aria-describedby={error ? 'login-error' : undefined}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}

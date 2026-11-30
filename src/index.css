@@ -532,6 +532,8 @@ body {
   background: var(--card);
   color: var(--text);
   font: inherit;
+  /* 16px or more stops iOS zooming into the field on focus. */
+  font-size: max(1rem, 16px);
   font-weight: 400;
 }
 
@@ -1378,7 +1380,8 @@ li:first-child > .product-row {
 .stepper {
   display: inline-flex;
   align-items: center;
-  gap: var(--space-1);
+  /* At least 8px between the minus and plus buttons so a thumb can't hit both. */
+  gap: var(--space-2);
   margin-inline-start: auto;
 }
 
@@ -2561,11 +2564,172 @@ li:first-child > .product-row {
   filter: brightness(0.9);
 }
 
+/* ---------------------------------------------------------------- marketplace additions */
+
+.offline-banner {
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 2px solid var(--seal);
+  background: var(--seal-soft);
+  color: var(--text);
+  font-size: var(--fs-2);
+  text-align: center;
+}
+
+.station-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--fs-2);
+}
+
+.station-facts li:not(:last-child)::after {
+  margin-inline-start: var(--space-3);
+  color: var(--muted);
+  content: '·';
+}
+
+/* Open and closed read as words, with a shape in front so colour is never the only cue. */
+.station-open[data-open='true'] strong::before {
+  content: '● ';
+  color: var(--success);
+}
+
+.station-open[data-open='false'] strong::before {
+  content: '○ ';
+  color: var(--danger);
+}
+
+.main .station-strip .station-facts {
+  color: var(--on-fill);
+}
+
+.main .station-strip .station-open strong::before,
+.main .station-strip .station-facts li::after {
+  color: var(--on-fill-muted);
+}
+
+.muted-note {
+  margin: var(--space-1) 0 0;
+  color: var(--muted);
+  font-size: var(--fs-2);
+}
+
+.product-kind {
+  margin: 0;
+}
+
+.product-kind-note {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--fs-2);
+}
+
+.price-bulk {
+  margin: var(--space-1) 0 0;
+  color: var(--success);
+  font-size: var(--fs-2);
+  font-weight: 650;
+}
+
+.line-row.is-changed {
+  outline: 2px solid var(--seal);
+  outline-offset: -2px;
+}
+
+.undo-notice {
+  align-items: center;
+}
+
+.field-warning,
+.map-fallback {
+  padding: var(--space-2) var(--space-3);
+  border-radius: 6px;
+  background: var(--seal-soft);
+  color: var(--text);
+}
+
+.payment-step {
+  padding-block: var(--space-3);
+  border-top: 1px solid var(--rule);
+  text-align: start;
+}
+
+.payment-status {
+  display: inline-block;
+  padding: 0.1rem 0.6rem;
+  border: 1px solid var(--field-border);
+  border-radius: 999px;
+  color: var(--text);
+  font-size: var(--fs-2);
+  font-weight: 700;
+}
+
+.payment-status[data-status='paid'] {
+  border-color: var(--success);
+  color: var(--success);
+}
+
+.payment-status[data-status='failed'] {
+  border-color: var(--danger);
+  color: var(--danger);
+}
+
+.payment-next {
+  margin: var(--space-3) 0 0;
+}
+
+.checkbox-field {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  min-height: var(--tap);
+}
+
+.checkbox-field label {
+  flex: 1;
+}
+
+.last-updated {
+  margin: 0 0 var(--space-3);
+}
+
+.payment-review {
+  margin-top: var(--space-2);
+}
+
+/* Leaflet's zoom and attribution controls are 30px by default; fingers need 44px. */
+.delivery-map.leaflet-container .leaflet-bar a {
+  width: 44px;
+  height: 44px;
+  font-size: 24px;
+  line-height: 44px;
+}
+
+.delivery-map.leaflet-container .leaflet-bar {
+  border-radius: var(--radius);
+}
+
+.delivery-map.leaflet-container .leaflet-control-attribution a {
+  display: inline-block;
+  min-height: 24px;
+  padding-block: 4px;
+}
+
 /* ---------------------------------------------------------------- motion */
 
 @media (prefers-reduced-motion: reduce) {
   .main button {
     transition: none;
+  }
+
+  /* The map's pan, zoom and fade effects are Leaflet's own CSS transitions. */
+  .leaflet-fade-anim .leaflet-tile,
+  .leaflet-zoom-anim .leaflet-zoom-animated,
+  .leaflet-fade-anim .leaflet-popup {
+    transition: none !important;
   }
 
   .stamp--land,

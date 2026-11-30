@@ -7,7 +7,11 @@ import { deliveryPoint, type RiderPosition } from '../../lib/deliveryMap'
 import { supabase } from '../../lib/supabase'
 import { customerLoginPath } from '../../lib/navigation'
 import { formatPrice } from '../../lib/api/products'
-import { primaryStation, stationArea } from '../../lib/stations'
+import PaymentStep from '../../components/PaymentStep'
+import { useStation } from '../../components/useStation'
+import { withTimeout } from '../../lib/network'
+import { fetchPaymentDetails, stationArea, type PaymentDetails } from '../../lib/stations'
+import { isDigitalPayment, paymentLabel, paymentStatusLabel } from '../../lib/payment'
 import {
   TRACKING_STEPS,
   fetchCustomerOrders,
@@ -19,6 +23,7 @@ import {
   stampLabel,
   statusLabel,
   trackingStep,
+  updatedAgo,
   type CustomerOrder,
   type OrderDetails,
 } from '../../lib/orders'
@@ -36,7 +41,15 @@ function clockTime(value: string) {
 
 const dateAndTime = (value: string) => `${shortDate(value)}, ${clockTime(value)}`
 
+const POLL_MS = 10_000
+const POLL_MAX_MS = 60_000
+
 function TrackingView({ orderId }: { orderId?: string }) {
+  const primaryStation = useStation()
+  const [updatedAt, setUpdatedAt] = useState<number | null>(null)
+  const [now, setNow] = useState(() => Date.now())
+  const [refreshFailing, setRefreshFailing] = useState(false)
+  const [paymentDetails, setPaymentDetails] = useState<PaymentDetails>({})
   const [orders, setOrders] = useState<CustomerOrder[] | null>(null)
   const [userId, setUserId] = useState('')
   const [details, setDetails] = useState<Map<number, OrderDetails>>(new Map())
@@ -52,37 +65,42 @@ function TrackingView({ orderId }: { orderId?: string }) {
     let active = true
     let running = false
     let lastStatus: string | undefined
-    async function refresh() {
-      if (running) return
+    let failures = 0
+    let timer: number | undefined
+    /** True when the page was brought up to date. */
+    async function refresh(): Promise<boolean> {
+      if (running) return true
       running = true
       try {
-        const { data: { session }, error: authError } = await supabase.auth.getSession()
-        if (!active) return
+        const { data: { session }, error: authError } = await withTimeout(supabase.auth.getSession())
+        if (!active) return true
         if (authError) throw authError
         if (!session) {
           setLogin(true)
           setOrders([])
           setPosition(null)
-          return
+          return true
         }
         setLogin(false)
         if (orderId && !/^[1-9]\d*$/.test(orderId)) {
           setOrders([])
           setPosition(null)
-          return
+          return true
         }
         const { orders: ownOrders, legacy: migrationPending } = await fetchCustomerOrders(session.user.id, orderId)
-        if (!active) return
+        if (!active) return true
         setUserId(session.user.id)
         setOrders(ownOrders)
         setProblem('')
+        setUpdatedAt(Date.now())
+        setRefreshFailing(false)
         const status = orderId ? ownOrders[0]?.status : undefined
         if (status && lastStatus && status !== lastStatus && orderState(status) === 'delivered') {
           setJustDelivered(true)
         }
         lastStatus = status
         if (!migrationPending && orderId && ownOrders[0]?.status === 'out_for_delivery') {
-          const { data: latest, error: locationError } = await supabase.rpc('get_delivery_position', { target_order_id: orderId })
+          const { data: latest, error: locationError } = await withTimeout(supabase.rpc('get_delivery_position', { target_order_id: orderId }))
           if (active) {
             const data = latest as RiderPosition | null
             setPosition(!locationError && data ? { data, stale: Date.now() - Date.parse(data.captured_at) > 60000 } : null)
@@ -92,20 +110,64 @@ function TrackingView({ orderId }: { orderId?: string }) {
           setPosition(null)
           setLocationUnavailable(migrationPending)
         }
+        return true
       } catch {
         if (active) {
           setPosition(null)
           setLocationUnavailable(true)
           setProblem('Order updates are temporarily unavailable.')
+          setRefreshFailing(true)
         }
+        return false
       } finally {
         running = false
       }
     }
-    void refresh()
-    const timer = window.setInterval(() => { void refresh() }, 10000)
-    return () => { active = false; window.clearInterval(timer) }
+
+    // Poll gently: slower after a finished order, backing off after failures, and not at
+    // all while the tab is hidden. Coming back to the tab refreshes straight away.
+    function schedule() {
+      window.clearTimeout(timer)
+      if (!active || document.hidden) return
+      const base = lastStatus && orderState(lastStatus) !== 'active' ? POLL_MAX_MS : POLL_MS
+      timer = window.setTimeout(() => { void tick() }, Math.min(base * 2 ** failures, POLL_MAX_MS))
+    }
+    async function tick() {
+      failures = (await refresh()) ? 0 : failures + 1
+      schedule()
+    }
+    function wake() {
+      if (document.hidden) {
+        window.clearTimeout(timer)
+        return
+      }
+      window.clearTimeout(timer)
+      void tick()
+    }
+    void tick()
+    document.addEventListener('visibilitychange', wake)
+    window.addEventListener('online', wake)
+    return () => {
+      active = false
+      window.clearTimeout(timer)
+      document.removeEventListener('visibilitychange', wake)
+      window.removeEventListener('online', wake)
+    }
   }, [orderId, attempt])
+
+  // Keeps "Last updated N min ago" current without re-requesting anything.
+  useEffect(() => {
+    const clock = window.setInterval(() => setNow(Date.now()), 30_000)
+    return () => window.clearInterval(clock)
+  }, [])
+
+  const digitalOrder = isDigitalPayment(orders?.[0]?.payment_method)
+  useEffect(() => {
+    if (!orderId || !digitalOrder) return
+    let active = true
+    void fetchPaymentDetails().then(details => { if (active) setPaymentDetails(details) })
+    return () => { active = false }
+  }, [orderId, digitalOrder])
 
   // Totals and items change only when an order appears or changes status, not every poll.
   const detailsKey = (orders ?? []).map(item => `${item.id}:${item.status}`).join(',')
@@ -137,6 +199,11 @@ function TrackingView({ orderId }: { orderId?: string }) {
         <h1>{orderId ? 'Track order' : 'My orders'}</h1>
         {orderId && <Link className="btn-text" to="/orders">All my orders</Link>}
       </header>
+      {updatedAt !== null && !login && (
+        <p className="muted-note last-updated">
+          {refreshFailing ? 'We couldn’t refresh just now. ' : ''}Last updated {updatedAgo(updatedAt, now)}.
+        </p>
+      )}
       <div className="stack">
         {problem && (
           <ErrorCard message={problem} retryLabel="Retry order updates" onRetry={() => {
@@ -196,6 +263,9 @@ function TrackingView({ orderId }: { orderId?: string }) {
             riderPosition={riderPosition}
             stale={position?.stale ?? false}
             locationUnavailable={locationUnavailable}
+            userId={userId}
+            stationPhone={primaryStation.phone}
+            paymentDetails={paymentDetails}
           />
         )}
       </div>
@@ -203,7 +273,7 @@ function TrackingView({ orderId }: { orderId?: string }) {
   )
 }
 
-function OrderStatus({ order, details, justDelivered, destination, riderPosition, stale, locationUnavailable }: {
+function OrderStatus({ order, details, justDelivered, destination, riderPosition, stale, locationUnavailable, userId, stationPhone, paymentDetails }: {
   order: CustomerOrder
   details?: OrderDetails
   justDelivered: boolean
@@ -211,6 +281,9 @@ function OrderStatus({ order, details, justDelivered, destination, riderPosition
   riderPosition: RiderPosition | null
   stale: boolean
   locationUnavailable: boolean
+  userId: string
+  stationPhone?: string
+  paymentDetails: PaymentDetails
 }) {
   const state = orderState(order.status)
   const current = trackingStep(order.status)
@@ -293,6 +366,16 @@ function OrderStatus({ order, details, justDelivered, destination, riderPosition
             <p>{details.instructions}</p>
           </div>
         )}
+        {(order.barangay || order.landmark || (order.floors ?? 0) > 0) && (
+          <div className="card-section tracking-detail">
+            <strong>Where to find you</strong>
+            <p>
+              {[order.barangay, order.landmark && `Landmark: ${order.landmark}`,
+                (order.floors ?? 0) > 0 && `${order.floors} ${order.floors === 1 ? 'floor' : 'floors'} up`]
+                .filter(Boolean).join(' · ')}
+            </p>
+          </div>
+        )}
         {details && details.items.length > 0 && (
           <div className="card-section tracking-detail">
             <strong>Items</strong>
@@ -300,6 +383,45 @@ function OrderStatus({ order, details, justDelivered, destination, riderPosition
               {itemSummary(details.items)}
               {details.total != null && ` · ${formatPrice(details.total)}`}
             </p>
+            {(order.empties_to_collect ?? 0) > 0 && (
+              <p>Have {order.empties_to_collect} empty {order.empties_to_collect === 1 ? 'jug' : 'jugs'} ready for the rider.</p>
+            )}
+          </div>
+        )}
+        {order.payment_method && (
+          <div className="card-section tracking-detail">
+            <strong>Payment</strong>
+            <p className="tabular">
+              {paymentLabel(order.payment_method)} · <span className="payment-status" data-status={order.payment_status ?? 'unpaid'}>
+                {paymentStatusLabel(order.payment_status, order.payment_method)}
+              </span>
+            </p>
+            {order.subtotal != null && order.total_amount != null && (
+              <dl className="totals">
+                <div><dt>Subtotal</dt><dd>{formatPrice(Number(order.subtotal))}</dd></div>
+                <div><dt>Delivery fee</dt><dd>{formatPrice(Number(order.delivery_fee ?? 0))}</dd></div>
+                <div className="grand-total"><dt>Total</dt><dd>{formatPrice(Number(order.total_amount))}</dd></div>
+              </dl>
+            )}
+          </div>
+        )}
+        {isDigitalPayment(order.payment_method) && state === 'active' && userId && order.total_amount != null && (
+          <div className="card-section">
+            <PaymentStep
+              orderId={order.id}
+              userId={userId}
+              method={order.payment_method}
+              status={order.payment_status}
+              total={Number(order.total_amount)}
+              reference={order.payment_reference}
+              details={paymentDetails}
+            />
+          </div>
+        )}
+        {stationPhone && state === 'active' && (
+          <div className="card-section tracking-detail">
+            <a className="btn btn-secondary" href={`tel:${stationPhone}`}>Call the station</a>
+            <p className="muted-note">Call the station, not the rider, about this order.</p>
           </div>
         )}
       </section>

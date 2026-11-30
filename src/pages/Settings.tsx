@@ -31,6 +31,9 @@ export default function Settings() {
             <Link className="settings-action" to="/accessibility">
               Accessibility
             </Link>
+            <Link className="settings-action" to="/privacy">
+              Privacy notice
+            </Link>
           </div>
         </div>
       </nav>

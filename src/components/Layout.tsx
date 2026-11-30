@@ -1,10 +1,13 @@
-import type { ReactNode } from 'react'
-import { Link, NavLink, Outlet } from 'react-router-dom'
+import { useEffect, type ReactNode } from 'react'
+import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import Wordmark from './Wordmark'
 import { supabase } from '../lib/supabase'
 import { useNavRole } from './useNavRole'
 import { useCartCount } from './useCartCount'
 import { appPath } from '../lib/navigation'
+import { clearSessionData } from '../lib/cart'
+import { titleForPath } from '../lib/pageTitles'
+import OfflineBanner from './OfflineBanner'
 
 function Icon({ children }: { children: ReactNode }) {
   return (
@@ -27,6 +30,12 @@ const ICONS = {
 export default function Layout() {
   const { role, department } = useNavRole()
   const cartCount = useCartCount()
+  const { pathname } = useLocation()
+
+  // Each route gets its own title, so screen readers and tabs say where you are.
+  useEffect(() => {
+    document.title = titleForPath(pathname)
+  }, [pathname])
 
   const handleLogout = async () => {
     const { error } = await supabase.auth.signOut()
@@ -36,6 +45,8 @@ export default function Layout() {
       return
     }
 
+    // The next person on a shared phone must not inherit the cart or saved details.
+    clearSessionData()
     window.location.href = appPath('/')
   }
 
@@ -114,6 +125,7 @@ export default function Layout() {
         </nav>
       </header>
       {/* A div, not <main>: some pages render their own <main>. */}
+      <OfflineBanner />
       <div className="main" id="page-content" tabIndex={-1}>
         <Outlet />
       </div>
@@ -124,6 +136,7 @@ export default function Layout() {
             <NavLink to={homePath}>Home</NavLink>
             {shopping && <NavLink to="/catalog">Products</NavLink>}
             <NavLink to="/settings">Settings</NavLink>
+            <NavLink to="/privacy">Privacy</NavLink>
           </nav>
         </div>
       </footer>

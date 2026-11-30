@@ -78,6 +78,25 @@ tracking migration and before deploying the updated checkout. It saves orders an
 together, handles retries, and reserves stock for each order. Set `VITE_DELIVERY_AREA`
 to the station's verified service area if it should appear on the homepage.
 
+### QA audit fixes (security, delivery rules, payments, privacy)
+
+Apply these after `20261130100000_customer_checkout.sql`, in this order, and test them
+on a local or branch database before production. The row-level security migration changes
+what staff and riders can read.
+
+1. `20261201100000_row_level_security.sql`: RLS on profiles, orders, order items,
+   deliveries and addresses. New profiles always start as `user`, and admins are promoted in the dashboard.
+2. `20261201110000_station_domain_and_checkout.sql`: station fees, minimum order, hours
+   (Asia/Manila) and delivery zones, refill vs new container, bulk prices, payment method,
+   all enforced in `place_customer_order`.
+3. `20261201120000_payment_proofs.sql`: a private storage bucket for GCash, Maya and bank receipts.
+4. `20261201130000_privacy_rights.sql`: data export and delete-account requests (RA 10173).
+
+After applying them, fill in the placeholder data: `station_zones` (real barangays, fees,
+coordinates), `station_payment_details`, and the station phone (`VITE_STATION_PHONE` or
+`stations.contact_phone`). Also replace the DPO contact in `src/pages/Privacy.tsx`. In Supabase Auth, turn on
+leaked-password protection, CAPTCHA and email confirmation.
+
 The map uses Leaflet and OpenStreetMap tiles by default. Set
 `VITE_MAP_TILE_URL` and `VITE_MAP_TILE_ATTRIBUTION` to use another tile provider.
 Riders share location from the open driver dashboard. Device location requires HTTPS

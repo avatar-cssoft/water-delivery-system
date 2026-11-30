@@ -171,7 +171,10 @@ function Products() {
 
     if (error) {
       console.error(error)
-      alert(error.message)
+      // 23503: the product is on past orders, which must keep their history lines.
+      alert(error.code === '23503'
+        ? 'This product is on past orders, so it can’t be deleted. Edit it and untick Listed to hide it from customers instead.'
+        : error.message)
       return
     }
 

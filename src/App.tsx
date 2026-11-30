@@ -15,6 +15,7 @@ import ChangePassword from './pages/users/ChangePassword'
 import UserAccounts from './pages/users/UserAccount'
 import Settings from './pages/Settings'
 import Accessibility from './pages/Accessibility'
+import Privacy from './pages/Privacy'
 
 // Admin imports
 import Admin from './pages/admin/admin'
@@ -126,6 +127,7 @@ export default function App() {
 
             <Route path="settings" element={<Settings />} />
             <Route path="accessibility" element={<Accessibility />} />
+            <Route path="privacy" element={<Privacy />} />
 
             {/* Customer routes */}
             <Route path="customerHome" element={<Navigate to="/" replace />} />
