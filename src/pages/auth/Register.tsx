@@ -1,5 +1,8 @@
-import { useState, type ChangeEvent, type FormEvent } from 'react'
-import { Link } from 'react-router-dom'
+import { useState, type ChangeEvent, type FormEvent, type InputHTMLAttributes } from 'react'
+import { customerLoginDestination, customerLoginPath, DEFAULT_CUSTOMER_DESTINATION } from '../../lib/navigation'
+import { FieldError } from '../../components/Feedback'
+import Wordmark from '../../components/Wordmark'
+import { Link, useLocation } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
 
 interface RegisterInput {
@@ -33,14 +36,18 @@ const EMPTY: RegisterInput = {
 }
 
 function Register() {
+  const destination = customerLoginDestination(useLocation().search)
   const [values, setValues] = useState<RegisterInput>(EMPTY)
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
   const [loading, setLoading] = useState(false)
+  const [fieldError, setFieldError] = useState<{ field: keyof RegisterInput; message: string } | null>(null)
+  const [showPassword, setShowPassword] = useState(false)
 
   const handleChange = (e: ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target
 
+    setFieldError((current) => current?.field === name ? null : current)
     setValues((prev) => ({
       ...prev,
       [name]: value,
@@ -54,6 +61,14 @@ function Register() {
 
     setError('')
     setMessage('')
+    setFieldError(null)
+
+    const form = e.currentTarget
+    const reportFieldError = (field: keyof RegisterInput, message: string) => {
+      setFieldError({ field, message })
+      const control = form.elements.namedItem(field)
+      if (control instanceof HTMLInputElement) control.focus()
+    }
 
     const requiredFields: (keyof RegisterInput)[] = [
       'firstName',
@@ -71,33 +86,33 @@ function Register() {
 
     for (const field of requiredFields) {
       if (!values[field].trim()) {
-        setError('Please complete all required fields.')
+        reportFieldError(field, 'Please complete this field.')
         return
       }
     }
 
     if (!/^(09\d{9}|\+639\d{9})$/.test(values.phone)) {
-      setError('Enter a valid Philippine mobile number.')
+      reportFieldError('phone', 'Enter a valid Philippine mobile number.')
       return
     }
 
     if (!/^\d{4}$/.test(values.postalCode)) {
-      setError('Enter a valid 4-digit postal code.')
+      reportFieldError('postalCode', 'Enter a valid 4-digit postal code.')
       return
     }
 
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.email)) {
-      setError('Enter a valid email address.')
+      reportFieldError('email', 'Enter a valid email address.')
       return
     }
 
     if (values.password.length < 8) {
-      setError('Password must be at least 8 characters.')
+      reportFieldError('password', 'Password must be at least 8 characters.')
       return
     }
 
     if (values.password !== values.confirmPassword) {
-      setError('Passwords do not match.')
+      reportFieldError('confirmPassword', 'Passwords do not match.')
       return
     }
 
@@ -148,222 +163,97 @@ function Register() {
     }
   }
 
+  // The label, control and message for one field; the message sits below the control.
+  const field = (
+    name: keyof RegisterInput,
+    label: string,
+    props: InputHTMLAttributes<HTMLInputElement> = {},
+    wide = false,
+  ) => {
+    const problem = fieldError?.field === name ? fieldError.message : ''
+    const password = name === 'password' || name === 'confirmPassword'
+    const input = (
+      <input
+        {...props}
+        id={name}
+        name={name}
+        type={password ? (showPassword ? 'text' : 'password') : props.type}
+        value={values[name]}
+        onChange={handleChange}
+        aria-invalid={problem ? true : undefined}
+        aria-describedby={problem ? `${name}-error` : undefined}
+      />
+    )
+
+    return (
+      <div className={wide ? 'field field-wide' : 'field'}>
+        <label htmlFor={name}>{label}</label>
+        {name === 'password' ? (
+          <div className="password-field">
+            {input}
+            <button
+              type="button"
+              aria-controls="password confirmPassword"
+              aria-label={showPassword ? 'Hide password' : 'Show password'}
+              onClick={() => setShowPassword(visible => !visible)}
+            >
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z" />
+                <circle cx="12" cy="12" r="3" />
+                {showPassword && <path d="M3 3l18 18" />}
+              </svg>
+            </button>
+          </div>
+        ) : input}
+        {problem && <FieldError id={`${name}-error`}>{problem}</FieldError>}
+      </div>
+    )
+  }
+
   return (
-    <div>
-      <h1>Water Delivery System</h1>
-      <h2>Customer Registration</h2>
+    <main className="page page-column auth register">
+      <Wordmark />
+      <div className="form-card auth">
+        <h1>Customer Registration</h1>
 
-      <form onSubmit={handleRegister} noValidate>
-        <h3>Personal Information</h3>
+        <form onSubmit={handleRegister} noValidate>
+          <fieldset>
+            <legend>Personal information</legend>
+            {field('firstName', 'First Name *', { autoComplete: 'given-name', maxLength: 100, required: true })}
+            {field('lastName', 'Last Name *', { autoComplete: 'family-name', maxLength: 100, required: true })}
+            {field('middleInitial', 'Middle Initial', { autoComplete: 'additional-name', maxLength: 5 })}
+            {field('phone', 'Mobile Number *', { type: 'tel', autoComplete: 'tel', placeholder: '09XXXXXXXXX', maxLength: 13, required: true })}
+          </fieldset>
 
-        <div>
-          <label htmlFor="firstName">First Name *</label>
-          <br />
-          <input
-            id="firstName"
-            name="firstName"
-            value={values.firstName}
-            onChange={handleChange}
-            autoComplete="given-name"
-            maxLength={100}
-            required
-          />
-        </div>
+          <fieldset>
+            <legend>Delivery address</legend>
+            {field('street', 'Street / House Number *', { autoComplete: 'street-address', maxLength: 255, required: true }, true)}
+            {field('barangay', 'Barangay *', { maxLength: 100, required: true })}
+            {field('city', 'City / Municipality *', { maxLength: 100, required: true })}
+            {field('province', 'Province *', { maxLength: 100, required: true })}
+            {field('postalCode', 'Postal Code *', { inputMode: 'numeric', maxLength: 4, required: true })}
+          </fieldset>
 
-        <br />
+          <fieldset>
+            <legend>Account</legend>
+            {field('email', 'Email Address *', { type: 'email', autoComplete: 'email', maxLength: 255, required: true }, true)}
+            {field('password', 'Password *', { autoComplete: 'new-password', minLength: 8, required: true })}
+            {field('confirmPassword', 'Confirm Password *', { autoComplete: 'new-password', required: true })}
+          </fieldset>
 
-        <div>
-          <label htmlFor="lastName">Last Name *</label>
-          <br />
-          <input
-            id="lastName"
-            name="lastName"
-            value={values.lastName}
-            onChange={handleChange}
-            autoComplete="family-name"
-            maxLength={100}
-            required
-          />
-        </div>
+          {error && <FieldError>{error}</FieldError>}
+          {message && <p role="status">{message}</p>}
 
-        <br />
+          <button className="btn btn-block" type="submit" disabled={loading}>
+            {loading ? 'Creating Account...' : 'Register'}
+          </button>
+        </form>
 
-        <div>
-          <label htmlFor="middleInitial">Middle Initial</label>
-          <br />
-          <input
-            id="middleInitial"
-            name="middleInitial"
-            value={values.middleInitial}
-            onChange={handleChange}
-            autoComplete="additional-name"
-            maxLength={5}
-          />
-        </div>
-
-        <br />
-
-        <div>
-          <label htmlFor="phone">Mobile Number *</label>
-          <br />
-          <input
-            id="phone"
-            name="phone"
-            type="tel"
-            value={values.phone}
-            onChange={handleChange}
-            autoComplete="tel"
-            placeholder="09XXXXXXXXX"
-            maxLength={13}
-            required
-          />
-        </div>
-
-        <br />
-
-        <h3>Address Information</h3>
-
-        <div>
-          <label htmlFor="street">Street / House Number *</label>
-          <br />
-          <input
-            id="street"
-            name="street"
-            value={values.street}
-            onChange={handleChange}
-            autoComplete="street-address"
-            maxLength={255}
-            required
-          />
-        </div>
-
-        <br />
-
-        <div>
-          <label htmlFor="barangay">Barangay *</label>
-          <br />
-          <input
-            id="barangay"
-            name="barangay"
-            value={values.barangay}
-            onChange={handleChange}
-            maxLength={100}
-            required
-          />
-        </div>
-
-        <br />
-
-        <div>
-          <label htmlFor="city">City / Municipality *</label>
-          <br />
-          <input
-            id="city"
-            name="city"
-            value={values.city}
-            onChange={handleChange}
-            maxLength={100}
-            required
-          />
-        </div>
-
-        <br />
-
-        <div>
-          <label htmlFor="province">Province *</label>
-          <br />
-          <input
-            id="province"
-            name="province"
-            value={values.province}
-            onChange={handleChange}
-            maxLength={100}
-            required
-          />
-        </div>
-
-        <br />
-
-        <div>
-          <label htmlFor="postalCode">Postal Code *</label>
-          <br />
-          <input
-            id="postalCode"
-            name="postalCode"
-            value={values.postalCode}
-            onChange={handleChange}
-            inputMode="numeric"
-            maxLength={4}
-            required
-          />
-        </div>
-
-        <br />
-
-        <h3>Account Information</h3>
-
-        <div>
-          <label htmlFor="email">Email Address *</label>
-          <br />
-          <input
-            id="email"
-            name="email"
-            type="email"
-            value={values.email}
-            onChange={handleChange}
-            autoComplete="email"
-            maxLength={255}
-            required
-          />
-        </div>
-
-        <br />
-
-        <div>
-          <label htmlFor="password">Password *</label>
-          <br />
-          <input
-            id="password"
-            name="password"
-            type="password"
-            value={values.password}
-            onChange={handleChange}
-            autoComplete="new-password"
-            minLength={8}
-            required
-          />
-        </div>
-
-        <br />
-
-        <div>
-          <label htmlFor="confirmPassword">Confirm Password *</label>
-          <br />
-          <input
-            id="confirmPassword"
-            name="confirmPassword"
-            type="password"
-            value={values.confirmPassword}
-            onChange={handleChange}
-            autoComplete="new-password"
-            required
-          />
-        </div>
-
-        <br />
-
-        <button type="submit" disabled={loading}>
-          {loading ? 'Creating Account...' : 'Register'}
-        </button>
-
-        {error && <p role="alert">{error}</p>}
-        {message && <p role="status">{message}</p>}
-      </form>
-
-      <p>
-        Already have an account? <Link to="/login">Login</Link>
-      </p>
-    </div>
+        <p>
+          Already have an account? <Link to={destination === DEFAULT_CUSTOMER_DESTINATION ? '/login' : customerLoginPath(destination)}>Log in</Link>
+        </p>
+      </div>
+    </main>
   )
 }
 

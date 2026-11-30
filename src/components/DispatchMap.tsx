@@ -41,8 +41,8 @@ export default function DispatchMap({ orders, assigned }: {
   })
 
   return <section className="delivery-panel">
-    <button type="button" aria-expanded={visible} onClick={() => setVisible(!visible)}>
-      {visible ? 'List only' : 'Show dispatch map'}
+    <button className="btn btn-secondary" type="button" aria-expanded={visible} onClick={() => setVisible(!visible)}>
+      {visible ? 'Hide dispatch map' : 'Show dispatch map'}
     </button>
     {visible && <>
       <label>Map filter <select value={filter} onChange={event => { setFilter(event.target.value); setSelected(null) }}>

@@ -72,6 +72,11 @@ after the existing application tables, including `addresses`, are installed. The
 adds the drop-off fields and the authenticated delivery tracking functions. Validate the
 project's existing order, address, and delivery row-level security policies in staging.
 
+Apply `supabase/migrations/20261130100000_customer_checkout.sql` after the delivery
+tracking migration and before deploying the updated checkout. It saves orders and items
+together, handles retries, and reserves stock for each order. Set `VITE_DELIVERY_AREA`
+to the station's verified service area if it should appear on the homepage.
+
 The map uses Leaflet and OpenStreetMap tiles by default. Set
 `VITE_MAP_TILE_URL` and `VITE_MAP_TILE_ATTRIBUTION` to use another tile provider.
 Riders share location from the open driver dashboard. Device location requires HTTPS

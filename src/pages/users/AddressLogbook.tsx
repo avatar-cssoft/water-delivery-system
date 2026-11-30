@@ -4,6 +4,9 @@ import { Link } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
 
 import DropoffPicker from '../../components/DropoffPicker'
+import Stamp from '../../components/Stamp'
+import { PlusIcon } from '../../components/Icons'
+import { EmptyState, ErrorCard, Skeleton } from '../../components/Feedback'
 import { deliveryPoint, type Point } from '../../lib/deliveryMap'
 
 type Address = {
@@ -49,6 +52,7 @@ function AddressLogbook() {
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const [reloadKey, setReloadKey] = useState(0)
+  const [loadFailed, setLoadFailed] = useState(false)
 
   const reloadAddresses = () => setReloadKey(key => key + 1)
 
@@ -80,8 +84,10 @@ function AddressLogbook() {
         if (fetchError) throw fetchError
 
         setAddresses(data || [])
+        setLoadFailed(false)
       } catch (err) {
         if (!cancelled) {
+          setLoadFailed(true)
           setError(
             err instanceof Error ? err.message : 'Failed to load addresses.'
           )
@@ -242,26 +248,35 @@ function AddressLogbook() {
   }
 
   if (loading) {
-    return <p>Checking your account...</p>
+    return (
+      <div className="page page-column">
+        <Skeleton label="Checking your account..." />
+      </div>
+    )
   }
 
   if (!signedIn) {
     return (
-      <section>
+      <main className="page page-column stack">
         <h1>Address Logbook</h1>
-        <p role="alert">{error || 'You must sign in to access the Address Logbook.'}</p>
-        <Link to="/login">
-          Sign in
-        </Link>
-      </section>
+        <div className="empty-state">
+          <Stamp state="slot" size={96} />
+          {error
+            ? <p role="alert">{error}</p>
+            : <p>You must sign in to access the Address Logbook.</p>}
+          <Link className="btn" to="/login">
+            Log in
+          </Link>
+        </div>
+      </main>
     )
   }
 
   return (
-    <main className="address-logbook">
+    <main className="page page-column address-logbook stack">
 
       {/* Header */}
-      <div className="address-logbook-header">
+      <div className="address-card-header">
         <div>
           <h1>
             Address Logbook
@@ -272,111 +287,132 @@ function AddressLogbook() {
         </div>
 
         <button
+          type="button"
           onClick={showForm ? () => {
             setShowForm(false)
             setEditingId(null)
             setForm(initialForm)
           } : handleAdd}
-          className={showForm ? 'address-cancel-button' : undefined}
+          className={showForm ? 'btn btn-secondary' : 'btn'}
         >
-          {showForm ? 'Cancel' : '+ Add Address'}
+          {showForm ? 'Cancel' : <><PlusIcon /> Add Address</>}
         </button>
       </div>
 
       {/* Error Message */}
-      {error && (
-        <p role="alert">
-          {error}
-        </p>
-      )}
+      {error && <ErrorCard message={error} />}
 
       {/* Add / Edit Address Form */}
       {showForm && (
         <form
           onSubmit={handleSubmit}
-          className="address-form"
+          className="form-card"
         >
-          <h2>
+          <h2 className="m-0">
             {editingId ? 'Edit Delivery Address' : 'Add New Delivery Address'}
           </h2>
 
           <div className="address-form-fields">
 
-            <input
-              name="recipient_name"
-              placeholder="Recipient Name"
-              value={form.recipient_name}
-              onChange={handleChange}
-              required
-            />
+            <label>
+              Recipient Name
+              <input
+                name="recipient_name"
+                value={form.recipient_name}
+                onChange={handleChange}
+                autoComplete="name"
+                required
+              />
+            </label>
 
-            <input
-              name="phone"
-              placeholder="Phone Number"
-              value={form.phone}
-              onChange={handleChange}
-              required
-            />
+            <label>
+              Phone Number
+              <input
+                type="tel"
+                name="phone"
+                value={form.phone}
+                onChange={handleChange}
+                autoComplete="tel"
+                required
+              />
+            </label>
 
-            <select
-              name="label"
-              value={form.label}
-              onChange={handleChange}
-            >
-              <option value="Home">Home</option>
-              <option value="Work">Work</option>
-              <option value="Office">Office</option>
-              <option value="Other">Other</option>
-            </select>
+            <label>
+              Address label
+              <select
+                name="label"
+                value={form.label}
+                onChange={handleChange}
+              >
+                <option value="Home">Home</option>
+                <option value="Work">Work</option>
+                <option value="Office">Office</option>
+                <option value="Other">Other</option>
+              </select>
+            </label>
 
-            <input
-              name="address_line"
-              placeholder="House Number / Street"
-              value={form.address_line}
-              onChange={handleChange}
-              required
-            />
+            <label>
+              House Number / Street
+              <input
+                name="address_line"
+                value={form.address_line}
+                onChange={handleChange}
+                required
+              />
+            </label>
 
-            <input
-              name="barangay"
-              placeholder="Barangay"
-              value={form.barangay}
-              onChange={handleChange}
-              required
-            />
+            <label>
+              Barangay
+              <input
+                name="barangay"
+                value={form.barangay}
+                onChange={handleChange}
+                required
+              />
+            </label>
 
-            <input
-              name="city"
-              placeholder="City / Municipality"
-              value={form.city}
-              onChange={handleChange}
-              required
-            />
+            <label>
+              City / Municipality
+              <input
+                name="city"
+                value={form.city}
+                onChange={handleChange}
+                required
+              />
+            </label>
 
-            <input
-              name="province"
-              placeholder="Province"
-              value={form.province}
-              onChange={handleChange}
-              required
-            />
+            <label>
+              Province
+              <input
+                name="province"
+                value={form.province}
+                onChange={handleChange}
+                required
+              />
+            </label>
 
-            <input
-              name="postal_code"
-              placeholder="Postal Code (Optional)"
-              value={form.postal_code}
-              onChange={handleChange}
-            />
+            <label>
+              Postal Code (Optional)
+              <input
+                name="postal_code"
+                value={form.postal_code}
+                onChange={handleChange}
+                inputMode="numeric"
+              />
+            </label>
 
           </div>
 
           <DropoffPicker key={JSON.stringify([form.address_line, form.barangay, form.city, form.province, form.postal_code])}
             point={point} onChange={setPoint} />
-          <label htmlFor="saved-delivery-instructions">Delivery instructions (optional)</label>
-          <input id="saved-delivery-instructions" value={instructions} maxLength={500}
-            onChange={event => setInstructions(event.target.value)} />
+          <div className="field">
+            <label htmlFor="saved-delivery-instructions">Delivery instructions (optional)</label>
+            <input id="saved-delivery-instructions" value={instructions} maxLength={500}
+              onChange={event => setInstructions(event.target.value)} />
+          </div>
 
           <button
+            className="btn btn-block"
             type="submit"
             disabled={saving}
           >
@@ -389,97 +425,100 @@ function AddressLogbook() {
         </form>
       )}
 
-      {/* Saved Addresses */}
-      <section>
-        <h2>
-          Saved Addresses ({addresses.length})
-        </h2>
+      {/* Saved Addresses. A failed load says so instead of showing an empty list. */}
+      {loadFailed ? (
+        <ErrorCard message="We couldn’t load your saved addresses." onRetry={() => {
+          setError('')
+          setLoading(true)
+          reloadAddresses()
+        }} />
+      ) : (
+        <section className="stack" aria-labelledby="saved-addresses-heading">
+          <h2 id="saved-addresses-heading" className="m-0">
+            Saved Addresses ({addresses.length})
+          </h2>
 
-        {addresses.length === 0 ? (
-          <div className="address-empty">
-            <p>
-              You don't have any saved addresses yet.
-            </p>
-            <p>
-              Add an address to make ordering easier.
-            </p>
-          </div>
-        ) : (
-          <div className="address-list">
+          {addresses.length === 0 ? (
+            <EmptyState message="You don't have any saved addresses yet.">
+              {!showForm && (
+                <button type="button" className="btn btn-secondary" onClick={handleAdd}>
+                  Add your first address
+                </button>
+              )}
+            </EmptyState>
+          ) : (
+            <ul className="address-list" role="list">
 
-            {addresses.map(address => (
-              <article key={address.id} className="address-card">
-                <div className="address-card-header">
-                  <div>
-                    <h3>
-                      {address.label || 'Other'}
-                    </h3>
+              {addresses.map(address => (
+                <li key={address.id}>
+                  <article className="card">
+                    <div className="card-section">
+                      <div className="address-card-header">
+                        <h3>
+                          {address.label || 'Other'}
+                        </h3>
 
-                    {address.is_default && (
-                      <span className="address-default-badge">
-                        Default Delivery Address
-                      </span>
-                    )}
-                  </div>
+                        {address.is_default && (
+                          <span className="stamp-chip">
+                            <Stamp state="delivered" size={20} />
+                            Default
+                          </span>
+                        )}
+                      </div>
+                      <p className="tabular">{address.recipient_name} · {address.phone}</p>
+                      <p>
+                        {[
+                          address.address_line,
+                          address.barangay,
+                          address.city,
+                          address.province,
+                          address.postal_code
+                        ].filter(Boolean).join(', ')}
+                      </p>
+                    </div>
 
-                  <div className="address-card-actions">
-                    <button
-                      onClick={() => handleEdit(address)}
-                      className="address-text-button"
-                    >
-                      Edit
-                    </button>
+                    <div className="card-section address-card-actions py-0">
+                      <button
+                        type="button"
+                        onClick={() => handleEdit(address)}
+                        className="btn-text"
+                        aria-label={`Edit ${address.label || 'Other'} address`}
+                      >
+                        Edit
+                      </button>
 
-                    <button
-                      onClick={() => handleDelete(address.id)}
-                      className="address-text-button address-delete-button"
-                    >
-                      Delete
-                    </button>
-                  </div>
-                </div>
+                      {!address.is_default && (
+                        <button
+                          type="button"
+                          onClick={() => handleSetDefault(address.id)}
+                          className="btn-text"
+                        >
+                          Set as Default
+                        </button>
+                      )}
 
-                <div className="address-card-details">
-                  <p>
-                    <strong>Recipient:</strong> {address.recipient_name}
-                  </p>
+                      <button
+                        type="button"
+                        onClick={() => handleDelete(address.id)}
+                        className="btn-text btn-danger ms-auto"
+                        aria-label={`Delete ${address.label || 'Other'} address`}
+                      >
+                        Delete
+                      </button>
+                    </div>
+                  </article>
+                </li>
+              ))}
 
-                  <p>
-                    <strong>Phone:</strong> {address.phone}
-                  </p>
-
-                  <p>
-                    <strong>Address:</strong>{' '}
-                    {[
-                      address.address_line,
-                      address.barangay,
-                      address.city,
-                      address.province,
-                      address.postal_code
-                    ].filter(Boolean).join(', ')}
-                  </p>
-                </div>
-
-                {!address.is_default && (
-                  <button
-                    onClick={() => handleSetDefault(address.id)}
-                    className="address-text-button address-default-button"
-                  >
-                    Set as Default
-                  </button>
-                )}
-
-              </article>
-            ))}
-
-          </div>
-        )}
-      </section>
+            </ul>
+          )}
+        </section>
+      )}
 
       {/* Back to Account */}
-      <div className="address-logbook-back">
-        <Link to="/account">
-          ← Back to My Account
+      <div className="settings-list">
+        <Link className="settings-action" to="/account">
+          Back to My Account
         </Link>
       </div>
 

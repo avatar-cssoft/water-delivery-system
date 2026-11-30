@@ -218,7 +218,7 @@ export default function DriverDeliveries() {
                       ? `Order #${order.order_reference}`
                       : 'Order reference unavailable'}
                   </h3>
-                  <span style={styles.deliveryStatus}>
+                  <span className="tracking-status" data-status={delivery.status.toLowerCase()}>
                     {formatStatus(delivery.status)}
                   </span>
                 </div>
@@ -376,14 +376,6 @@ const styles: Record<string, React.CSSProperties> = {
   orderTitle: {
     color: 'var(--text)',
     margin: 0,
-  },
-  deliveryStatus: {
-    borderRadius: '999px',
-    padding: '4px 12px',
-    backgroundColor: 'var(--bg)',
-    color: 'var(--accent)',
-    textTransform: 'capitalize',
-    fontSize: '13px',
   },
   orderDetails: {
     display: 'grid',

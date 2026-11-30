@@ -11,6 +11,7 @@ export type ProductRow = {
   price: number | string
   stock: number
   container_size: string
+  is_listed?: boolean
 }
 
 export type Product = {
@@ -21,12 +22,15 @@ export type Product = {
   stock: number
   containerSize: string
   available: boolean
+  listed?: boolean
 }
 
 const PRODUCT_COLUMNS = 'id, name, description, price, stock, container_size'
 
 export function toProduct(row: ProductRow): Product {
   const stock = Number(row.stock) || 0
+  // Keep the known demo listing out of the preview before the visibility migration.
+  const listed = row.is_listed ?? !(row.name.trim().toLowerCase() === 'sewage water' && Number(row.price) === 999999)
 
   return {
     id: row.id,
@@ -36,17 +40,21 @@ export function toProduct(row: ProductRow): Product {
     stock,
     containerSize: row.container_size,
     available: stock > 0,
+    ...(!listed && { listed: false }),
   }
 }
 
 export async function getProducts(
   client: SupabaseClient = supabase,
 ): Promise<Product[]> {
-  const { data, error } = await client
+  const result = await client
     .from('products')
-    .select(PRODUCT_COLUMNS)
+    .select(`${PRODUCT_COLUMNS}, is_listed`)
     .order('name')
 
+  const { data, error } = result.error?.code === '42703'
+    ? await client.from('products').select(PRODUCT_COLUMNS).order('name')
+    : result
   if (error) {
     throw new Error(error.message)
   }
@@ -136,4 +144,12 @@ const pesoFormatter = new Intl.NumberFormat('en-PH', {
 
 export function formatPrice(price: number): string {
   return pesoFormatter.format(price)
+}
+
+export function formatContainerSize(size: string): string {
+  const match = size.trim().match(/^(\d+(?:\.\d+)?)\s+(gallons?|liters?|milliliters?)$/i)
+  if (!match) return size
+  const unit = match[2].toLowerCase().replace(/s$/, '')
+  const quantity = Number(match[1])
+  return `${quantity} ${unit}${quantity === 1 ? '' : 's'}`
 }

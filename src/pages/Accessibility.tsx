@@ -11,17 +11,17 @@ export default function Accessibility() {
   } = useAccessibilityPreferences()
 
   return (
-    <section className="accessibility-page">
-      <h1>Accessibility</h1>
-      <p className="accessibility-intro">
-        Make the pages easier to read.
-      </p>
+    <section className="page page-narrow accessibility-page stack">
+      <div>
+        <h1>Accessibility</h1>
+        <p>Make the pages easier to read.</p>
+      </div>
 
-      <fieldset className="accessibility-options">
+      <fieldset>
         <legend>Choose a color theme</legend>
         <p>Pick the look that feels most comfortable to you.</p>
-        <div className="accessibility-choice-list">
-          <label className="accessibility-choice">
+        <div className="choice-list">
+          <label className="choice-card">
             <input
               type="radio"
               name="theme"
@@ -34,7 +34,7 @@ export default function Accessibility() {
               <small>Bright background with dark text</small>
             </span>
           </label>
-          <label className="accessibility-choice">
+          <label className="choice-card">
             <input
               type="radio"
               name="theme"
@@ -50,11 +50,11 @@ export default function Accessibility() {
         </div>
       </fieldset>
 
-      <fieldset className="accessibility-options">
+      <fieldset>
         <legend>Choose text size</legend>
         <p>Larger text can be easier to read on any screen.</p>
-        <div className="accessibility-choice-list">
-          <label className="accessibility-choice">
+        <div className="choice-list">
+          <label className="choice-card">
             <input
               type="radio"
               name="text-size"
@@ -67,7 +67,7 @@ export default function Accessibility() {
               <small>Regular text size</small>
             </span>
           </label>
-          <label className="accessibility-choice">
+          <label className="choice-card">
             <input
               type="radio"
               name="text-size"
@@ -80,7 +80,7 @@ export default function Accessibility() {
               <small>About 12% larger</small>
             </span>
           </label>
-          <label className="accessibility-choice">
+          <label className="choice-card">
             <input
               type="radio"
               name="text-size"
@@ -96,17 +96,17 @@ export default function Accessibility() {
         </div>
       </fieldset>
 
-      <div className="accessibility-actions">
+      <button
+        type="button"
+        className="btn btn-secondary"
+        onClick={resetPreferences}
+      >
+        Reset to defaults
+      </button>
+      <div className="settings-list">
         <Link className="settings-action" to="/settings">
           Back to Settings
         </Link>
-        <button
-          type="button"
-          className="accessibility-reset"
-          onClick={resetPreferences}
-        >
-          Reset to defaults
-        </button>
       </div>
     </section>
   )

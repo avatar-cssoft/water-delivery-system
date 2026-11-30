@@ -5,6 +5,8 @@ import Layout from './components/Layout'
 import { useNavRole } from './components/useNavRole'
 import { AccessibilityPreferencesProvider } from './components/AccessibilityPreferences'
 import Home from './pages/Home'
+import Landing from './pages/Landing'
+import { Skeleton } from './components/Feedback'
 import NotFound from './pages/NotFound'
 import Login from './pages/auth/Login'
 import Register from './pages/auth/Register'
@@ -27,13 +29,11 @@ import EmployeeHome from './pages/employees/Employee'
 import Orders from './pages/employees/Orders'
 
 // Customer imports
-import CustomerHome from './pages/customer/CustomerHome'
 import OrderTracking from './pages/customer/OrderTracking'
 import Catalog from './pages/customer/Catalog'
 import Cart from './pages/customer/Cart'
 import Checkout from './pages/customer/Checkout'
 import DriverDashboard from './pages/driver/DriverDashboard'
-import DriverProfile from './pages/driver/DriverProfile'
 
 function EmployeeDashboardRoute() {
   const { role, department } = useNavRole()
@@ -65,11 +65,21 @@ function DriverDashboardRoute({ children }: { children?: ReactNode }) {
       ? '/login'
       : role === 'employee'
         ? '/employee'
-        : role === 'customer'
-          ? '/customerHome'
-          : '/'
+        : '/'
 
   return <Navigate to={redirectPath} replace />
+}
+
+// Visitors get the landing page at /. Signed-in people get the station browser,
+// which everyone can also open at /stations.
+function HomeRoute() {
+  const { role } = useNavRole()
+
+  if (role === 'checking') {
+    return <main className="page"><Skeleton label="Loading…" rows={3} /></main>
+  }
+
+  return role === 'guest' ? <Landing /> : <Home />
 }
 
 export default function App() {
@@ -79,7 +89,8 @@ export default function App() {
         <Routes>
           <Route element={<Layout />}>
             {/* Home and authentication */}
-            <Route index element={<Home />} />
+            <Route index element={<HomeRoute />} />
+            <Route path="stations" element={<Home />} />
             <Route path="login" element={<Login />} />
             <Route path="register" element={<Register />} />
 
@@ -92,7 +103,7 @@ export default function App() {
             <Route path="accessibility" element={<Accessibility />} />
 
             {/* Customer routes */}
-            <Route path="customerHome" element={<CustomerHome />} />
+            <Route path="customerHome" element={<Navigate to="/" replace />} />
             <Route path="catalog" element={<Catalog />} />
             <Route path="cart" element={<Cart />} />
             <Route path="checkout" element={<Checkout />} />
@@ -107,7 +118,7 @@ export default function App() {
               path="driver/profile"
               element={
                 <DriverDashboardRoute>
-                  <DriverProfile />
+                  <Navigate to="/account" replace />
                 </DriverDashboardRoute>
               }
             />
@@ -127,7 +138,7 @@ export default function App() {
             />
             <Route
               path="customer"
-              element={<Navigate to="/customerHome" replace />}
+              element={<Navigate to="/" replace />}
             />
             <Route
               path="rider"
