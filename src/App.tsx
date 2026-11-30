@@ -35,6 +35,9 @@ import Catalog from './pages/customer/Catalog'
 import Cart from './pages/customer/Cart'
 import Checkout from './pages/customer/Checkout'
 import DriverDashboard from './pages/driver/DriverDashboard'
+import ForgotPassword from './pages/auth/ForgotPassword'
+import ResetPassword from './pages/auth/ResetPassword'
+import GetStarted from './pages/auth/GetStarted'
 
 function EmployeeDashboardRoute() {
   const { role, department } = useNavRole()
@@ -119,6 +122,9 @@ export default function App() {
             <Route path="stations" element={<Home />} />
             <Route path="login" element={<Login />} />
             <Route path="register" element={<Register />} />
+            <Route path="get-started" element={<GetStarted />} />
+            <Route path="forgot-password" element={<ForgotPassword />} />
+            <Route path="reset-password" element={<ResetPassword />} />
 
             {/* User account */}
             <Route path="account" element={<UserAccounts />} />

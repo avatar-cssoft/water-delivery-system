@@ -147,7 +147,7 @@ describe('App routes (signed-out guest)', () => {
 
   it.each([
     ['/login', 'Log in'],
-    ['/register', 'Customer Registration'],
+    ['/register', 'Create an account'],
     ['/settings', 'Settings'],
     ['/accessibility', 'Accessibility'],
     ['/stations', 'Find your water station'],
@@ -174,12 +174,12 @@ describe('App routes (signed-out guest)', () => {
     expect(password).toHaveValue('example')
   })
 
-  it('preserves checkout through registration and points to the first missing field', () => {
+  it('preserves checkout through registration and focuses the missing email', () => {
     renderAt('/login?next=/checkout')
     fireEvent.click(within(screen.getByRole('main')).getByRole('link', { name: 'Register' }))
     const page = within(screen.getByRole('main'))
-    fireEvent.click(page.getByRole('button', { name: 'Register' }))
-    expect(page.getByLabelText(/First Name/i)).toHaveFocus()
+    fireEvent.click(page.getByRole('button', { name: 'Send verification link' }))
+    expect(page.getByLabelText(/Email Address/i)).toHaveFocus()
     fireEvent.click(page.getByRole('link', { name: 'Log in' }))
     expect(screen.getByRole('button', { name: 'Log in to continue checkout' })).toBeInTheDocument()
   })

@@ -120,6 +120,7 @@ function Login() {
               aria-describedby={error ? 'login-error' : undefined}
               value={email}
               onChange={(e) => setEmail(e.target.value)}
+              placeholder="Enter your email address"
               required
             />
           </div>
@@ -138,6 +139,7 @@ function Login() {
                 aria-describedby={error ? 'login-error' : undefined}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
+                placeholder="Enter your password"
                 required
               />
               <button
@@ -154,6 +156,10 @@ function Login() {
               </button>
             </div>
           </div>
+
+          <p>
+            <Link to="/forgot-password">Forgot password?</Link>
+          </p>
 
           {error && <FieldError id="login-error">{error}</FieldError>}
 
