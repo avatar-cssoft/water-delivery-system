@@ -9,11 +9,15 @@ import {
 } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Product } from './lib/api/products'
+import type { CurrentAccountState } from './lib/api/auth'
 import App from './App'
 
 const getProducts = vi.fn<() => Promise<Product[]>>()
 const getCurrentUserProfile = vi.fn<
   () => Promise<{ role: string; department: string | null } | null>
+>()
+const getCurrentAccountState = vi.fn<
+  () => Promise<CurrentAccountState>
 >()
 const { getUser, getProfile } = vi.hoisted(() => ({
   getUser: vi.fn(),
@@ -23,6 +27,7 @@ const { getUser, getProfile } = vi.hoisted(() => ({
 vi.mock('./lib/api/auth', () => ({
   getCurrentUserProfile: () => getCurrentUserProfile(),
   getCurrentUserRole: () => Promise.resolve('employee'),
+  getCurrentAccountState: () => getCurrentAccountState(),
 }))
 
 vi.mock('./lib/api/products', async (importOriginal) => {
@@ -34,8 +39,9 @@ vi.mock('./lib/api/products', async (importOriginal) => {
   }
 })
 
-// The nav's auth listener, captured so tests can sign in or out without a reload.
-let authChange: (event: string) => void = () => {}
+// Every auth listener (the nav's and the pages'), so tests can sign in or out without a reload.
+const authListeners = new Set<(event: string) => void>()
+const authChange = (event: string) => authListeners.forEach((listener) => listener(event))
 
 // Pages that query Supabase directly get an empty result, and nobody is signed in.
 vi.mock('./lib/supabase', () => {
@@ -49,12 +55,14 @@ vi.mock('./lib/supabase', () => {
   return {
     supabase: {
       from: () => query,
+      rpc: () => Promise.resolve(empty),
       auth: {
+        getSession: () => Promise.resolve({ data: { session: null }, error: null }),
         getUser,
         signOut: () => Promise.resolve({ error: null }),
         onAuthStateChange: (callback: (event: string) => void) => {
-          authChange = callback
-          return { data: { subscription: { unsubscribe: () => {} } } }
+          authListeners.add(callback)
+          return { data: { subscription: { unsubscribe: () => authListeners.delete(callback) } } }
         },
       },
     },
@@ -84,9 +92,19 @@ function footerNav() {
   return screen.getByRole('navigation', { name: 'Footer' })
 }
 
+
 function setProfile(role: string | null, department: string | null = null) {
   getCurrentUserProfile.mockResolvedValue(
     role === null ? null : { role, department },
+  )
+
+  getCurrentAccountState.mockResolvedValue(
+    role === null
+      ? { status: 'guest' }
+      : {
+          status: 'complete',
+          profile: { role, department },
+        },
   )
 }
 
@@ -95,6 +113,7 @@ beforeEach(() => {
   getProducts.mockReset()
   getProducts.mockResolvedValue([product])
   getCurrentUserProfile.mockReset()
+  getCurrentAccountState.mockReset()
   setProfile(null)
   getUser.mockReset()
   getUser.mockResolvedValue({ data: { user: null }, error: null })
@@ -102,78 +121,138 @@ beforeEach(() => {
   getProfile.mockResolvedValue({ data: null, error: null })
 })
 
+
 // Nav link names in order, once the role has loaded.
 async function navLinks() {
   const nav = mainNav()
-  await within(nav).findByRole('link', { name: /Log in|My Account/ })
-  const primaryNav = nav.querySelector<HTMLElement>('.nav-links')
-  if (!primaryNav) throw new Error('Primary navigation was not rendered.')
-  return within(primaryNav)
+  await within(nav).findByRole('link', { name: /Log in|Account/ })
+  return within(nav)
     .getAllByRole('link')
+    // The wordmark links home too, but it isn't one of the nav's pages.
+    .filter((link) => !link.classList.contains('brand'))
     .map((link) => link.textContent)
 }
 
 describe('App routes (signed-out guest)', () => {
-  it('shows the home page and nav at /', () => {
+  it('shows the landing page and nav at /', async () => {
     renderAt('/')
     expect(
-      screen.getByRole('heading', {
+      await screen.findByRole('heading', {
         level: 1,
-        name: 'Water Delivery System',
+        name: 'Water refills from a station near you.',
       }),
     ).toBeInTheDocument()
     expect(
-      within(mainNav()).queryByRole('link', { name: 'Products' }),
-    ).not.toBeInTheDocument()
+      within(footerNav()).getByRole('link', { name: 'Products' }),
+    ).toHaveAttribute('href', '/catalog')
     expect(
-      screen.queryByRole('heading', { name: 'Login' }),
+      within(mainNav()).getByRole('link', { name: 'Stations' }),
+    ).toHaveAttribute('href', '/stations')
+    const page = within(screen.getByRole('main'))
+    for (const link of page.getAllByRole('link', { name: 'Order water' })) {
+      expect(link).toHaveAttribute('href', '/stations')
+    }
+    expect(page.getByRole('link', { name: /Shop this station/ })).toHaveAttribute('href', '/catalog')
+    // Placeholder shops are labelled, can't be opened, and first-time visitors see no Reorder.
+    expect(page.getAllByText('Sample')).toHaveLength(3)
+    expect(page.getAllByText('Not taking orders')).toHaveLength(3)
+    expect(page.queryByText(/Reorder/)).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('heading', { name: 'Log in' }),
     ).not.toBeInTheDocument()
   })
 
   it.each([
-    ['/login', 'Login'],
+    ['/login', 'Log in'],
     ['/register', 'Customer Registration'],
     ['/settings', 'Settings'],
     ['/accessibility', 'Accessibility'],
-    ['/customerHome', 'Customer Home'],
+    ['/stations', 'Find your water station'],
+    ['/cart', 'My cart'],
+    ['/checkout', 'Checkout'],
     ['/admin/products', 'Products'],
-  ])('shows %s inside the layout', (path, heading) => {
+  ])('shows %s inside the layout', async (path, heading) => {
     renderAt(path)
     expect(mainNav()).toBeInTheDocument()
     expect(footerNav()).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: heading })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: heading })).toBeInTheDocument()
   })
 
-  it.each(['/cart', '/checkout'])(
-    'redirects a guest away from %s to sign in', async (path) => {
-      renderAt(path)
-      expect(
-        await screen.findByRole('heading', { name: 'Login' }),
-      ).toBeInTheDocument()
-      expect(window.location.pathname).toBe('/login')
-    },
-  )
+  it('keeps the typed password when toggling visibility during checkout login', async () => {
+    renderAt('/login?next=/checkout')
 
-  it('shows customer shortcuts as full-card links', async () => {
-    setProfile('customer')
-    renderAt('/customerHome')
+    expect(
+      await screen.findByText('Your cart is saved.')
+    ).toBeInTheDocument()
 
-    const shortcuts = screen.getByRole('navigation', {
-      name: 'Customer shortcuts',
+    expect(screen.getByRole('button', {
+      name: 'Log in to continue checkout'
+    })).toBeInTheDocument()
+
+    const password = screen.getByLabelText('Password', { exact: true })
+
+    fireEvent.change(password, { target: { value: 'example' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Show password' }))
+
+    expect(password).toHaveAttribute('type', 'text')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Hide password' }))
+
+    expect(password).toHaveAttribute('type', 'password')
+    expect(password).toHaveValue('example')
+  })
+
+  it('preserves checkout through registration and points to the first missing field', async () => {
+    renderAt('/login?next=/checkout')
+
+    await screen.findByRole('heading', { name: 'Log in' })
+
+    fireEvent.click(
+      within(screen.getByRole('main')).getByRole('link', {
+        name: 'Register',
+      }),
+    )
+
+    await screen.findByRole('heading', {
+      name: 'Customer Registration',
     })
 
+    const page = within(screen.getByRole('main'))
+
+    fireEvent.click(page.getByRole('button', { name: 'Register' }))
+
+    expect(page.getByLabelText(/Email Address/i)).toHaveFocus()
+
+    fireEvent.click(page.getByRole('link', { name: 'Log in' }))
+
     expect(
-      await within(shortcuts).findByRole('link', { name: /Browse Products/ }),
+      await screen.findByRole('button', {
+        name: 'Log in to continue checkout',
+      }),
+    ).toBeInTheDocument()
+  })
+
+  it('sends the old Customer Home to Home, with the station and customer shortcuts', async () => {
+    setProfile('user')
+    renderAt('/customerHome')
+
+    await waitFor(() => expect(window.location.pathname).toBe('/'))
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Find your water station' }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('link', { name: /Shop this station/ }),
     ).toHaveAttribute('href', '/catalog')
+
+    const shortcuts = await screen.findByRole('navigation', {
+      name: 'Your shortcuts',
+    })
     expect(
-      await within(shortcuts).findByRole('link', { name: /My Cart/ }),
-    ).toHaveAttribute('href', '/cart')
+      within(shortcuts).getByRole('link', { name: 'Saved addresses' }),
+    ).toHaveAttribute('href', '/account/address-logbook')
     expect(
-      within(shortcuts).getByRole('link', { name: /My Account/ }),
-    ).toHaveAttribute('href', '/account')
-    expect(
-      within(shortcuts).queryByRole('button'),
-    ).not.toBeInTheDocument()
+      within(shortcuts).getByRole('link', { name: 'Settings' }),
+    ).toHaveAttribute('href', '/settings')
   })
 
   it('shows footer navigation and copyright', () => {
@@ -181,16 +260,18 @@ describe('App routes (signed-out guest)', () => {
     expect(
       within(footerNav()).getByRole('link', { name: 'Home' }),
     ).toHaveAttribute('href', '/')
+    // Guests can browse the shop, so the footer links to it.
     expect(
-      within(footerNav()).queryByRole('link', { name: 'Products' }),
-    ).not.toBeInTheDocument()
+      within(footerNav()).getByRole('link', { name: 'Products' }),
+    ).toHaveAttribute('href', '/catalog')
     expect(
-      screen.getByText(`© ${new Date().getFullYear()} Water Delivery`),
+      screen.getByText(`© ${new Date().getFullYear()} Avatar`),
     ).toBeInTheDocument()
   })
 
   it('lets visitors access Accessibility but gates Address Logbook', async () => {
     renderAt('/settings')
+    await screen.findByRole('heading', { name: 'Settings' })
 
     expect(
       screen.queryByRole('link', { name: 'Address Logbook' }),
@@ -223,7 +304,7 @@ describe('App routes (signed-out guest)', () => {
   it('applies and saves accessibility choices across the app', async () => {
     renderAt('/accessibility')
 
-    fireEvent.click(screen.getByRole('radio', { name: /Light/ }))
+    fireEvent.click(await screen.findByRole('radio', { name: /Light/ }))
     fireEvent.click(screen.getByRole('radio', { name: /Extra large/ }))
 
     expect(document.documentElement).toHaveAttribute('data-theme', 'light')
@@ -234,10 +315,11 @@ describe('App routes (signed-out guest)', () => {
     expect(localStorage.getItem('accessibility-theme')).toBe('light')
     expect(localStorage.getItem('accessibility-text-size')).toBe('extra-large')
 
-    fireEvent.click(within(mainNav()).getByRole('link', { name: 'Home' }))
+    await within(mainNav()).findByRole('link', { name: 'Log in' })
+    fireEvent.click(within(mainNav()).getByRole('link', { name: 'Stations' }))
 
     expect(
-      await screen.findByRole('heading', { name: 'Water Delivery System' }),
+      await screen.findByRole('heading', { name: 'Find your water station' }),
     ).toBeInTheDocument()
     expect(document.documentElement).toHaveAttribute('data-theme', 'light')
     expect(document.documentElement).toHaveAttribute(
@@ -246,14 +328,20 @@ describe('App routes (signed-out guest)', () => {
     )
   })
 
-  it('restores accessibility choices saved on this device', () => {
+  it('restores accessibility choices saved on this device', async () => {
     localStorage.setItem('accessibility-theme', 'light')
     localStorage.setItem('accessibility-text-size', 'large')
 
     renderAt('/accessibility')
 
-    expect(screen.getByRole('radio', { name: /Light/ })).toBeChecked()
-    expect(screen.getByRole('radio', { name: /^Large/ })).toBeChecked()
+    expect(
+      await screen.findByRole('radio', { name: /Light/ })
+    ).toBeChecked()
+
+    expect(
+      screen.getByRole('radio', { name: /^Large/ })
+    ).toBeChecked()
+
     expect(document.documentElement).toHaveAttribute('data-theme', 'light')
     expect(document.documentElement).toHaveAttribute('data-text-size', 'large')
   })
@@ -266,7 +354,7 @@ describe('App routes (signed-out guest)', () => {
       ),
     ).toBeInTheDocument()
     expect(
-      screen.queryByRole('button', { name: '+ Add Address' }),
+      screen.queryByRole('button', { name: 'Add Address' }),
     ).not.toBeInTheDocument()
   })
 
@@ -283,7 +371,7 @@ describe('App routes (signed-out guest)', () => {
       await screen.findByRole('link', { name: 'Address Logbook' }),
     )
     expect(
-      await screen.findByRole('button', { name: '+ Add Address' }),
+      await screen.findByRole('button', { name: 'Add Address' }),
     ).toBeInTheDocument()
     expect(
       screen.getByRole('link', { name: /Back to Settings/ }),
@@ -298,11 +386,11 @@ describe('App routes (signed-out guest)', () => {
     '/admin/employees',
     '/admin/employees/add',
     '/admin/employees/edit',
-  ])('routes %s to a page (not "Page not found")', (path) => {
+  ])('routes %s to a page (not the not-found page)', (path) => {
     renderAt(path)
     expect(mainNav()).toBeInTheDocument()
     expect(
-      screen.queryByRole('heading', { name: 'Page not found' }),
+      screen.queryByRole('heading', { name: 'This page isn’t here' }),
     ).not.toBeInTheDocument()
   })
 
@@ -362,78 +450,106 @@ describe('App routes (signed-out guest)', () => {
     expect(
       screen.getByRole('heading', {
         level: 1,
-        name: 'Shop Water Products',
+        name: 'Avatar Water Station',
       }),
     ).toBeInTheDocument()
   })
 
   it.each([
     ['/products', '/catalog'],
-    ['/customer', '/customerHome'],
+    ['/customer', '/'],
     ['/rider', '/employee'],
-  ])('sends the old path %s to %s', (oldPath, newPath) => {
+  ])('sends the old path %s to %s', async (oldPath, newPath) => {
     renderAt(oldPath)
-    expect(window.location.pathname).toBe(newPath)
+
+    await waitFor(() => {
+      expect(window.location.pathname).toBe(newPath)
+    })
   })
 
-  it('shows "Page not found" for an unknown path', () => {
+  it.each([
+    ['admin', null, '/admin'],
+    ['employee', null, '/employee'],
+    ['employee', 'Delivery', '/driver'],
+  ])('sends a signed-in %s away from the shop', async (role, department, dashboard) => {
+    setProfile(role, department)
+    renderAt('/catalog')
+    await waitFor(() => expect(window.location.pathname).toBe(dashboard))
+  })
+
+  it('shows the not-found page for an unknown path', async () => {
     renderAt('/no-such-page')
+
     expect(
-      screen.getByRole('heading', { name: 'Page not found' }),
+      await screen.findByRole('heading', {
+        name: 'This page isn’t here',
+      }),
     ).toBeInTheDocument()
+
+    expect(
+      screen.getByRole('link', { name: 'Back to stations' }),
+    ).toHaveAttribute('href', '/stations')
   })
 })
 
 describe('Nav links by role', () => {
   it('shows guests only public navigation pages', async () => {
     renderAt('/')
-    expect(await navLinks()).toEqual(['Home', 'Settings'])
-    expect(within(mainNav()).getByRole('link', { name: 'Log in' }))
-      .toBeInTheDocument()
-    expect(within(mainNav()).getByRole('link', { name: 'Register' }))
-      .toBeInTheDocument()
+    expect(await navLinks()).toEqual([
+      'Stations',
+      'My orders',
+      'Log in',
+      'Register',
+      'Settings',
+      'Cart',
+    ])
     expect(
       screen.queryByRole('button', { name: 'Logout' }),
     ).not.toBeInTheDocument()
   })
 
+  const customerLinks = ['Stations', 'My orders', 'Account', 'Settings', 'Cart']
+  // Staff and admins don't shop, so they get no Products or Cart.
+  const staffLinks = ['Home', 'Account', 'Settings']
+
   it.each([
-    ['user', ['Home', 'Products', 'Cart', 'My orders', 'Settings']],
-    ['customer', ['Home', 'Products', 'Cart', 'My orders', 'Settings']],
-    ['employee', ['Home', 'Settings']],
-    ['rider', ['Home', 'Settings']],
-    ['admin', ['Home', 'Settings']],
-  ])('shows the correct navigation for signed-in %s users', async (role, expectedLinks) => {
+    ['user', customerLinks],
+    ['customer', customerLinks],
+    ['employee', staffLinks],
+    ['rider', staffLinks],
+    ['admin', staffLinks],
+  ])('shows a signed-in %s their pages, Account and Logout', async (role, links) => {
     setProfile(role)
     renderAt('/')
-    expect(await navLinks()).toEqual(expectedLinks)
-    expect(within(mainNav()).getByRole('link', { name: 'My Account' }))
-      .toBeInTheDocument()
+    await within(mainNav()).findByRole('button', { name: 'Logout' })
+    expect(await navLinks()).toEqual(links)
     expect(
       screen.getByRole('button', { name: 'Logout' }),
     ).toBeInTheDocument()
   })
 
   it.each([
-    ['user', '/customerHome'],
-    ['customer', '/customerHome'],
+    ['user', '/'],
+    ['customer', '/'],
     ['employee', '/employee'],
     ['rider', '/employee'],
     ['admin', '/admin'],
-    [null, '/'],
+    [null, '/stations'],
   ])('points Home at the right page for a %s', async (role, path) => {
     setProfile(role)
     renderAt('/')
     await navLinks()
+    if (role !== null) await within(mainNav()).findByRole('button', { name: 'Logout' })
+    // Customers and guests know Home as the Stations tab.
     expect(
-      within(mainNav()).getByRole('link', { name: 'Home' }),
+      within(mainNav()).getByRole('link', { name: /^(Home|Stations)$/ }),
     ).toHaveAttribute('href', path)
   })
 
   it('points Home to the Driver Dashboard for Delivery employees', async () => {
     setProfile('employee', 'Delivery')
     renderAt('/')
-    await navLinks()
+    await within(mainNav()).findByRole('button', { name: 'Logout' })
 
     expect(
       within(mainNav()).getByRole('link', { name: 'Home' }),
@@ -442,23 +558,29 @@ describe('Nav links by role', () => {
 
   it('switches to the signed-in links after signing in without a reload', async () => {
     renderAt('/register')
-    expect(await navLinks()).toEqual(['Home', 'Settings'])
+    expect(await navLinks()).toEqual([
+      'Stations',
+      'My orders',
+      'Log in',
+      'Register',
+      'Settings',
+      'Cart',
+    ])
 
     setProfile('user')
     act(() => authChange('SIGNED_IN'))
 
     expect(
-      await within(mainNav()).findByRole('link', { name: 'My Account' }),
+      await within(mainNav()).findByRole('link', { name: 'Account' }),
     ).toBeInTheDocument()
-    expect(await navLinks()).toEqual([
-      'Home', 'Products', 'Cart', 'My orders', 'Settings',
-    ])
+    expect(await navLinks()).toEqual(['Stations', 'My orders', 'Account', 'Settings', 'Cart'])
   })
 
   it('switches back to the guest links after signing out elsewhere', async () => {
     setProfile('admin')
     renderAt('/')
-    expect(await navLinks()).toEqual(['Home', 'Settings'])
+    await within(mainNav()).findByRole('button', { name: 'Logout' })
+    expect(await navLinks()).toEqual(['Home', 'Account', 'Settings'])
 
     setProfile(null)
     act(() => authChange('SIGNED_OUT'))
@@ -466,15 +588,183 @@ describe('Nav links by role', () => {
     expect(
       await within(mainNav()).findByRole('link', { name: 'Log in' }),
     ).toBeInTheDocument()
-    expect(await navLinks()).toEqual(['Home', 'Settings'])
+    expect(await navLinks()).toEqual([
+      'Stations',
+      'My orders',
+      'Log in',
+      'Register',
+      'Settings',
+      'Cart',
+    ])
   })
 
-  it('shows only My Account and Logout when the role can not be loaded', async () => {
-    getCurrentUserProfile.mockRejectedValue(new Error('network down'))
+
+  
+  it('shows an account error when the role can not be loaded', async () => {
+    getCurrentAccountState.mockRejectedValue(new Error('network down'))
+
     renderAt('/')
-    expect(await navLinks()).toEqual(['Home', 'Settings'])
+
     expect(
-      screen.getByRole('button', { name: 'Logout' }),
+      await screen.findByRole('heading', {
+        name: 'Unable to check your account',
+      }),
+    ).toBeInTheDocument()
+
+    const page = within(screen.getByRole('main'))
+
+    expect(
+      page.getByRole('button', { name: 'Try again' }),
+    ).toBeInTheDocument()
+
+    expect(
+      page.getByRole('button', { name: 'Logout' }),
+    ).toBeInTheDocument()
+
+    await waitFor(() => {
+      const nav = within(mainNav())
+
+      const links = nav
+        .getAllByRole('link')
+        .filter((link) => !link.classList.contains('brand'))
+
+      expect(links).toHaveLength(0)
+
+      expect(
+        nav.queryByRole('button', { name: 'Logout' }),
+      ).not.toBeInTheDocument()
+
+      expect(
+        screen.queryByRole('navigation', { name: 'Footer' }),
+      ).not.toBeInTheDocument()
+    })
+  })
+
+
+})
+
+
+describe('Account completion guard', () => {
+  it.each([
+    '/',
+    '/account',
+    '/catalog',
+    '/cart',
+    '/checkout',
+    '/orders',
+    '/settings',
+    '/admin',
+    '/employee',
+    '/driver',
+    '/login',
+    '/register',
+  ])('redirects incomplete accounts from %s to Get Started', async (path) => {
+    getCurrentAccountState.mockResolvedValue({
+      status: 'incomplete',
+    })
+
+    renderAt(path)
+
+    await waitFor(() => {
+      expect(window.location.pathname).toBe('/get-started')
+    })
+  })
+
+  it('preserves the checkout destination for incomplete accounts', async () => {
+    getCurrentAccountState.mockResolvedValue({
+      status: 'incomplete',
+    })
+
+    renderAt('/login?next=%2Fcheckout')
+
+    await waitFor(() => {
+      expect(window.location.pathname).toBe('/get-started')
+
+      expect(
+        new URLSearchParams(window.location.search).get('next'),
+      ).toBe('/checkout')
+    })
+  })
+
+  it('restricts navigation for incomplete accounts', async () => {
+    getCurrentAccountState.mockResolvedValue({
+      status: 'incomplete',
+    })
+
+    renderAt('/get-started')
+
+    const nav = within(mainNav())
+
+    expect(
+      await nav.findByRole('link', {
+        name: 'Complete account',
+      }),
+    ).toBeInTheDocument()
+
+    expect(
+      nav.getByRole('button', { name: 'Logout' }),
+    ).toBeInTheDocument()
+
+    expect(
+      nav.queryByRole('link', { name: 'Account' }),
+    ).not.toBeInTheDocument()
+
+    expect(
+      nav.queryByRole('link', { name: /Cart/ }),
+    ).not.toBeInTheDocument()
+
+    expect(
+      nav.queryByRole('link', { name: 'Stations' }),
+    ).not.toBeInTheDocument()
+
+    expect(
+      nav.queryByRole('link', { name: 'Log in' }),
+    ).not.toBeInTheDocument()
+
+    expect(
+      nav.queryByRole('link', { name: 'Register' }),
+    ).not.toBeInTheDocument()
+
+    expect(
+      screen.queryByRole('navigation', { name: 'Footer' }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('allows incomplete accounts to access password reset', async () => {
+    getCurrentAccountState.mockResolvedValue({
+      status: 'incomplete',
+    })
+
+    renderAt('/reset-password')
+
+    await within(mainNav()).findByRole('link', {
+      name: 'Complete account',
+    })
+
+    expect(window.location.pathname).toBe('/reset-password')
+  })
+
+  it('blocks unverified accounts from accessing protected pages', async () => {
+    getCurrentAccountState.mockResolvedValue({
+      status: 'unverified',
+    })
+
+    renderAt('/account')
+
+    expect(
+      await screen.findByRole('heading', {
+        name: 'Verify your email',
+      }),
+    ).toBeInTheDocument()
+
+    const page = within(screen.getByRole('main'))
+
+    expect(
+      page.getByRole('button', { name: 'Check again' }),
+    ).toBeInTheDocument()
+
+    expect(
+      page.getByRole('button', { name: 'Logout' }),
     ).toBeInTheDocument()
   })
 })

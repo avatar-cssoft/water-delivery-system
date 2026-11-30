@@ -1,0 +1,177 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-11-30T00:00:00Z",
+  "title": "Design System: Avatar Water Delivery",
+  "extensions": {
+    "colorMeta": {
+      "stamp-ink": { "role": "primary", "displayName": "Stamp Ink", "canonical": "#0753b5", "tonalRamp": ["#0d233f", "#0e3972", "#0b4fa7", "#096cec", "#3d8df5", "#7db0f2", "#bbd3f1", "#ecf1f8"] },
+      "stamp-ink-deep": { "role": "primary", "displayName": "Deep Ink", "canonical": "#063b83" },
+      "stamp-ink-soft": { "role": "primary", "displayName": "Ink Wash", "canonical": "rgb(7 83 181 / 9%)" },
+      "stamp-ink-border": { "role": "primary", "displayName": "Ink Edge", "canonical": "rgb(7 83 181 / 28%)" },
+      "seal-yellow": { "role": "secondary", "displayName": "Seal-Cap Yellow", "canonical": "#e7b23a", "tonalRamp": ["#3b2e11", "#6a5015", "#9b7317", "#da9f1b", "#e7b74b", "#e9cb86", "#eddfbf", "#f7f4ed"] },
+      "seal-soft": { "role": "secondary", "displayName": "Seal Wash", "canonical": "rgb(231 178 58 / 22%)" },
+      "ink-text": { "role": "neutral", "displayName": "Ink Navy", "canonical": "#102b49", "tonalRamp": ["#152538", "#1d3e62", "#23568f", "#2c76c9", "#5996d9", "#8fb5e0", "#c3d5e9", "#eef2f6"] },
+      "ink-muted": { "role": "neutral", "displayName": "Muted Ink", "canonical": "#49617b" },
+      "placeholder": { "role": "neutral", "displayName": "Placeholder Ink", "canonical": "#526983" },
+      "pale-blue-ground": { "role": "neutral", "displayName": "Pale Blue Ground", "canonical": "#f3f8fd", "tonalRamp": ["#13263a", "#194066", "#1d5996", "#237ad2", "#5299e0", "#8bb8e5", "#c1d6eb", "#eef2f7"] },
+      "card-stock": { "role": "neutral", "displayName": "Card Stock", "canonical": "#ffffff" },
+      "tint-surface": { "role": "neutral", "displayName": "Tint Surface", "canonical": "#e9f2fb" },
+      "tint-surface-hover": { "role": "neutral", "displayName": "Tint Surface Hover", "canonical": "#ddebf9" },
+      "readonly-surface": { "role": "neutral", "displayName": "Read-only Surface", "canonical": "#edf4fb" },
+      "ruled-line": { "role": "neutral", "displayName": "Ruled Line", "canonical": "#dbe8f6" },
+      "card-edge": { "role": "neutral", "displayName": "Card Edge", "canonical": "#cddcea", "tonalRamp": ["#1b2731", "#2a4156", "#375a7c", "#487cac", "#709ac2", "#9eb8d1", "#cad7e2", "#f0f2f5"] },
+      "field-edge": { "role": "neutral", "displayName": "Field Edge", "canonical": "#758ca5" },
+      "on-fill-muted": { "role": "neutral", "displayName": "On-Fill Muted", "canonical": "#dcebff" },
+      "danger": { "role": "error", "displayName": "Danger Red", "canonical": "#a32629", "tonalRamp": ["#371516", "#611e20", "#8e2527", "#c62e32", "#d75b5e", "#df9092", "#e9c4c5", "#f6eeee"] },
+      "success": { "role": "success", "displayName": "Success Green", "canonical": "#126243", "tonalRamp": ["#14392a", "#1a6548", "#1f9366", "#26cf8d", "#54dea8", "#8ce3c1", "#c2ebdb", "#eef7f3"] },
+      "stamp-ink-dark": { "role": "primary", "displayName": "Night Ink (dark accent)", "canonical": "#88c6ff" },
+      "stamp-ink-deep-dark": { "role": "primary", "displayName": "Night Ink Hover", "canonical": "#b8dfff" },
+      "fill-dark": { "role": "primary", "displayName": "Night Fill", "canonical": "#10457f" },
+      "fill-deep-dark": { "role": "primary", "displayName": "Night Fill Deep", "canonical": "#0d3866" },
+      "ink-text-dark": { "role": "neutral", "displayName": "Night Text", "canonical": "#edf6ff" },
+      "ink-muted-dark": { "role": "neutral", "displayName": "Night Muted", "canonical": "#b0c5db" },
+      "ground-dark": { "role": "neutral", "displayName": "Night Ground", "canonical": "#0b192b" },
+      "card-stock-dark": { "role": "neutral", "displayName": "Night Card Stock", "canonical": "#11243a" },
+      "tint-surface-dark": { "role": "neutral", "displayName": "Night Tint Surface", "canonical": "#172e49" },
+      "ruled-line-dark": { "role": "neutral", "displayName": "Night Ruled Line", "canonical": "#24405f" },
+      "card-edge-dark": { "role": "neutral", "displayName": "Night Card Edge", "canonical": "#304763" },
+      "field-edge-dark": { "role": "neutral", "displayName": "Night Field Edge", "canonical": "#7893b0" },
+      "button-text-dark": { "role": "neutral", "displayName": "Night Button Text", "canonical": "#10243b" },
+      "seal-yellow-dark": { "role": "secondary", "displayName": "Night Seal", "canonical": "#eebc4a" },
+      "danger-dark": { "role": "error", "displayName": "Night Danger", "canonical": "#ffaba5" },
+      "success-dark": { "role": "success", "displayName": "Night Success", "canonical": "#81e0b8" }
+    },
+    "typographyMeta": {
+      "display": { "displayName": "Display", "purpose": "Landing hero headline only (Archivo 800, max 13ch)." },
+      "headline": { "displayName": "Headline", "purpose": "Landing section headings; the closing band grows to clamp(1.875rem, 1.2rem + 2.6vw, 3rem)." },
+      "page-title": { "displayName": "Page Title", "purpose": "Every page h1; 26px on phones, 34px from 48rem." },
+      "title": { "displayName": "Title", "purpose": "In-app h2, section headings, station-strip names, grand total." },
+      "subtitle": { "displayName": "Subtitle", "purpose": "h3, product names, empty-state text." },
+      "body": { "displayName": "Body", "purpose": "Paragraphs and inputs; scales with the text-size preference (16/18/20px root)." },
+      "label": { "displayName": "Label", "purpose": "Labels, buttons, nav links (weight 650-700)." },
+      "meta": { "displayName": "Meta", "purpose": "Hints, statuses, footer, mobile tab labels, chips." },
+      "numeral": { "displayName": "Numeral", "purpose": "Prices, quantities, totals and order references; always tabular." }
+    },
+    "shadows": [
+      { "name": "float", "value": "0 0.5rem 1.5rem rgb(4 22 45 / 25%)", "purpose": "Sticky cart bar and checkout submit; 28% alpha on the cart toast." },
+      { "name": "lift", "value": "0 0.35rem 1rem rgb(16 43 73 / 12%)", "purpose": "Hover on the active-order card." },
+      { "name": "focus-ring", "value": "outline: 3px solid var(--control-focus); outline-offset: 2px", "purpose": "Every focusable element; inputs offset 1px; white on blue fills." }
+    ],
+    "motion": [
+      { "name": "stamp-land", "value": "180ms cubic-bezier(0.16, 1, 0.3, 1); scale 1.15 -> 1, ink ring 0.92 -> 1.22 fading from 0.45", "purpose": "A stamp landing when an order is placed or delivered; static under reduced motion." },
+      { "name": "toast-in", "value": "180ms cubic-bezier(0.16, 1, 0.3, 1); translateY 0.75rem -> 0, fade in", "purpose": "Cart toast entrance." },
+      { "name": "control-state", "value": "140ms ease on background-color and border-color", "purpose": "Button hover." },
+      { "name": "price-flash", "value": "1.2s ease-out seal-soft wash", "purpose": "A price that changed; held static under reduced motion." },
+      { "name": "skeleton-fade", "value": "1.4s ease-in-out infinite alternate to 50% opacity", "purpose": "Loading rows." }
+    ],
+    "breakpoints": [
+      { "name": "register-2col", "value": "40rem" },
+      { "name": "tablet", "value": "48rem" },
+      { "name": "desktop", "value": "60rem" },
+      { "name": "short-screen", "value": "max-height: 32rem" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The main action: Reorder, Add, Place order, Browse stations.",
+      "html": "<button class=\"ds-btn\">Reorder</button>",
+      "css": ".ds-btn { display: inline-flex; min-height: 3rem; align-items: center; justify-content: center; gap: 0.5rem; padding: 0.6rem 1.25rem; border: 1.5px solid var(--accent, #0753b5); border-radius: 10px; background: var(--accent, #0753b5); color: var(--button-text, #fff); font: 700 0.9375rem/1.25 system-ui, 'Segoe UI', sans-serif; cursor: pointer; transition: background-color 140ms ease, border-color 140ms ease; } .ds-btn:hover { background: var(--accent-hover, #063b83); border-color: var(--accent-hover, #063b83); } .ds-btn:focus-visible { outline: 3px solid var(--control-focus, #0753b5); outline-offset: 2px; } .ds-btn:disabled { opacity: 0.55; cursor: not-allowed; }"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Second action beside a primary, or retry inside an error notice.",
+      "html": "<button class=\"ds-btn-secondary\">Try again</button>",
+      "css": ".ds-btn-secondary { display: inline-flex; min-height: 3rem; align-items: center; justify-content: center; padding: 0.6rem 1.25rem; border: 1.5px solid var(--accent, #0753b5); border-radius: 10px; background: var(--card, #fff); color: var(--accent, #0753b5); font: 700 0.9375rem/1.25 system-ui, 'Segoe UI', sans-serif; cursor: pointer; } .ds-btn-secondary:hover { border-color: var(--accent-hover, #063b83); background: var(--stamp-soft, rgb(7 83 181 / 9%)); color: var(--accent-hover, #063b83); } .ds-btn-secondary:focus-visible { outline: 3px solid var(--control-focus, #0753b5); outline-offset: 2px; }"
+    },
+    {
+      "name": "Text Field",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Labelled input, 48px tall with a 1.5px field edge.",
+      "html": "<label class=\"ds-field\"><span>Search by station or area</span><input class=\"ds-input\" placeholder=\"Barangay or station\"></label>",
+      "css": ".ds-field { display: grid; gap: 0.35rem; color: var(--text, #102b49); font: 650 0.9375rem system-ui, 'Segoe UI', sans-serif; } .ds-input { min-height: 3rem; box-sizing: border-box; padding: 0.6rem 0.75rem; border: 1.5px solid var(--field-border, #758ca5); border-radius: 10px; background: var(--card, #fff); color: var(--text, #102b49); font: 400 1rem/1.55 system-ui, 'Segoe UI', sans-serif; } .ds-input::placeholder { color: var(--placeholder, #526983); } .ds-input:focus-visible { border-color: var(--control-focus, #0753b5); outline: 3px solid var(--control-focus, #0753b5); outline-offset: 1px; } .ds-input[aria-invalid='true'] { border-color: var(--danger, #a32629); }"
+    },
+    {
+      "name": "Nav Tab",
+      "kind": "nav",
+      "refersTo": "nav-tab-active",
+      "description": "Header links; the active tab takes the ink wash.",
+      "html": "<nav class=\"ds-nav\"><a href=\"#\" class=\"active\">Stations</a><a href=\"#\">My orders</a><a href=\"#\">Account</a></nav>",
+      "css": ".ds-nav { display: flex; gap: 0.25rem; padding: 0.25rem 1rem; border-bottom: 1px solid var(--rule, #dbe8f6); background: var(--card, #fff); } .ds-nav a { display: inline-flex; min-height: 2.75rem; align-items: center; padding: 0.4rem 0.75rem; border-radius: 10px; color: var(--muted, #49617b); font: 600 0.9375rem system-ui, 'Segoe UI', sans-serif; text-decoration: none; } .ds-nav a:hover, .ds-nav a.active { background: var(--stamp-soft, rgb(7 83 181 / 9%)); color: var(--accent, #0753b5); } .ds-nav a.active { font-weight: 700; } .ds-nav a:focus-visible { outline: 3px solid var(--control-focus, #0753b5); outline-offset: 2px; }"
+    },
+    {
+      "name": "Stamp Chip",
+      "kind": "chip",
+      "refersTo": "stamp-chip",
+      "description": "Order count on a station card, led by a delivered stamp.",
+      "html": "<span class=\"ds-chip\"><svg width=\"20\" height=\"20\" viewBox=\"0 0 32 32\" aria-hidden=\"true\"><path d=\"M16 1.6 18.3 1.7 20.3 2.7 22.4 3.4 24.4 4.4 26.2 5.8 27.3 7.8 29.2 9.3 29.8 11.5 30.1 13.8 30.2 16 30.5 18.3 29.9 20.5 28.4 22.3 27.6 24.5 26 26 24.6 27.8 22.4 28.5 20.5 29.8 18.3 30.2 16 30 13.8 29.7 11.4 30.2 9.2 29.3 7.8 27.3 5.9 26.1 3.9 24.8 3.5 22.4 2.4 20.4 1.7 18.3 1.4 16 2 13.8 2.6 11.7 2.7 9.2 4.4 7.6 6 6 7.5 4.3 9.5 3.3 11.7 2.7 13.7 1.5Z\" fill=\"var(--stamp, #0753b5)\"/><circle cx=\"16\" cy=\"16\" r=\"10.6\" fill=\"none\" stroke=\"var(--card, #fff)\"/><path d=\"M16 9c2.7 3.4 4.8 6.2 4.8 8.9a4.8 4.8 0 0 1-9.6 0C11.2 15.2 13.3 12.4 16 9Z\" fill=\"var(--card, #fff)\"/></svg>3 orders</span>",
+      "css": ".ds-chip { display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.2rem 0.6rem 0.2rem 0.25rem; border-radius: 999px; background: var(--stamp-soft, rgb(7 83 181 / 9%)); color: var(--text, #102b49); font: 700 0.8125rem system-ui, 'Segoe UI', sans-serif; font-variant-numeric: tabular-nums; white-space: nowrap; }"
+    },
+    {
+      "name": "Suki Card",
+      "kind": "card",
+      "refersTo": "card",
+      "description": "A ruled card with a fill strip, a stamp row read oldest to newest ending in the free slot, and Reorder.",
+      "html": "<section class=\"ds-card\"><div class=\"ds-strip\"><strong>Your stations</strong><span>Avatar Water Station</span></div><div class=\"ds-section\"><ol class=\"ds-stamps\"><li><svg viewBox=\"0 0 32 32\"><circle cx=\"16\" cy=\"16\" r=\"14.4\" fill=\"var(--stamp, #0753b5)\"/><path d=\"M16 9c2.7 3.4 4.8 6.2 4.8 8.9a4.8 4.8 0 0 1-9.6 0C11.2 15.2 13.3 12.4 16 9Z\" fill=\"var(--card, #fff)\"/></svg></li><li><svg viewBox=\"0 0 32 32\"><circle cx=\"16\" cy=\"16\" r=\"14.4\" fill=\"var(--stamp, #0753b5)\"/><path d=\"M16 9c2.7 3.4 4.8 6.2 4.8 8.9a4.8 4.8 0 0 1-9.6 0C11.2 15.2 13.3 12.4 16 9Z\" fill=\"var(--card, #fff)\"/></svg></li><li><svg viewBox=\"0 0 32 32\"><circle cx=\"16\" cy=\"16\" r=\"13.6\" fill=\"var(--stamp-soft, rgb(7 83 181 / 9%))\" stroke=\"var(--stamp, #0753b5)\" stroke-width=\"2\"/><path d=\"M16 9c2.7 3.4 4.8 6.2 4.8 8.9a4.8 4.8 0 0 1-9.6 0C11.2 15.2 13.3 12.4 16 9Z\" fill=\"none\" stroke=\"var(--stamp, #0753b5)\" stroke-width=\"1.8\"/><circle cx=\"26\" cy=\"6\" r=\"5.5\" fill=\"var(--seal, #e7b23a)\" stroke=\"var(--card, #fff)\" stroke-width=\"1.6\"/></svg></li><li><svg viewBox=\"0 0 32 32\"><circle cx=\"16\" cy=\"16\" r=\"14\" fill=\"none\" stroke=\"var(--field-border, #758ca5)\" stroke-width=\"1.2\"/><path d=\"M8 12.5h16M6.5 16h19M8 19.5h16\" stroke=\"var(--border, #cddcea)\"/></svg></li></ol><p>Last order: 2 × Round gallon refill</p><button class=\"ds-card-btn\">Reorder</button></div></section>",
+      "css": ".ds-card { max-width: 22rem; border: 1px solid var(--border, #cddcea); border-radius: 14px; background: var(--card, #fff); color: var(--text, #102b49); font: 400 1rem/1.55 system-ui, 'Segoe UI', sans-serif; } .ds-strip { display: grid; padding: 0.75rem 1rem; border-radius: 13px 13px 0 0; background: var(--fill, #0753b5); color: var(--on-fill, #fff); } .ds-strip strong { font-size: 1.25rem; } .ds-strip span { color: var(--on-fill-muted, #dcebff); font-size: 0.9375rem; } .ds-section { display: grid; gap: 0.75rem; padding: 1rem; } .ds-stamps { display: flex; gap: 3px; margin: 0; padding: 0; list-style: none; } .ds-stamps li { flex: 0 1 2rem; } .ds-stamps svg { display: block; width: 100%; height: auto; } .ds-section p { margin: 0; color: var(--muted, #49617b); font-variant-numeric: tabular-nums; } .ds-card-btn { min-height: 3rem; border: 1.5px solid var(--accent, #0753b5); border-radius: 10px; background: var(--accent, #0753b5); color: var(--button-text, #fff); font: 700 0.9375rem system-ui, 'Segoe UI', sans-serif; cursor: pointer; } .ds-card-btn:hover { background: var(--accent-hover, #063b83); border-color: var(--accent-hover, #063b83); } .ds-card-btn:focus-visible { outline: 3px solid var(--control-focus, #0753b5); outline-offset: 2px; }"
+    },
+    {
+      "name": "Station Card",
+      "kind": "card",
+      "refersTo": "card",
+      "description": "A station listing: photo, name, area, a ruled footer with the shop action.",
+      "html": "<a class=\"ds-station\" href=\"#\"><div class=\"ds-station-photo\"></div><div class=\"ds-station-body\"><h3>Avatar Water Station</h3><p>Water refills for delivery</p><div class=\"ds-station-foot\"><span>Shop this station <svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M4 12h16M14 6l6 6-6 6\"/></svg></span></div></div></a>",
+      "css": ".ds-station { display: grid; max-width: 20rem; overflow: hidden; border: 1px solid var(--border, #cddcea); border-radius: 14px; background: var(--card, #fff); color: var(--text, #102b49); text-decoration: none; font-family: system-ui, 'Segoe UI', sans-serif; } .ds-station:hover { border-color: var(--accent, #0753b5); } .ds-station:focus-visible { outline: 3px solid var(--control-focus, #0753b5); outline-offset: 2px; } .ds-station-photo { aspect-ratio: 16 / 10; background: var(--surface, #e9f2fb); } .ds-station-body { display: grid; gap: 0.25rem; padding: 1rem; } .ds-station h3 { margin: 0; font-size: 1.25rem; letter-spacing: -0.02em; } .ds-station p { margin: 0; color: var(--muted, #49617b); } .ds-station-foot { margin-top: 0.75rem; padding-top: 0.75rem; border-top: 1px solid var(--rule, #dbe8f6); } .ds-station-foot span { display: inline-flex; align-items: center; gap: 0.4rem; color: var(--accent, #0753b5); font-weight: 700; } .ds-station:hover .ds-station-foot span { text-decoration: underline; text-underline-offset: 0.25em; }"
+    },
+    {
+      "name": "Cart Bar",
+      "kind": "custom",
+      "refersTo": "cart-bar",
+      "description": "Sticky fill bar above the tab bar with a tabular total; one of the few floating, shadowed elements.",
+      "html": "<a class=\"ds-cartbar\" href=\"#\"><span>2 items · ₱90.00</span><strong>View cart</strong></a>",
+      "css": ".ds-cartbar { display: flex; min-height: 3.5rem; box-sizing: border-box; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 0.5rem 1rem; border: 1px solid rgb(255 255 255 / 25%); border-radius: 14px; background: var(--fill, #0753b5); color: var(--on-fill, #fff); font: 400 1rem system-ui, 'Segoe UI', sans-serif; font-variant-numeric: tabular-nums; text-decoration: none; box-shadow: 0 0.5rem 1.5rem rgb(4 22 45 / 25%); } .ds-cartbar:hover { background: var(--fill-deep, #063b83); } .ds-cartbar:focus-visible { outline: 3px solid var(--control-focus, #0753b5); outline-offset: 3px; } .ds-cartbar strong { text-decoration: underline; text-underline-offset: 0.25em; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Suki Card",
+    "overview": "Refill stations give their regulars, their suki, a stamp card. This system is that card, printed: every station is a card you keep, and every order is a stamp in stamp-pad blue on it. The pinned blue is not an accent laid over a neutral app; it is the ink the world is made of. It fills the station strip at the top of a card, the hero and closing bands of the landing page, the Reorder bar and the stamps themselves, so key screens carry a committed share of blue rather than a few blue buttons.\n\nSurfaces are white card stock on a pale blue ground, divided by thin ruled lines like a printed card: a header strip, a stamp row, then the actions. Density is medium and phone-first, on a 4px grid with 16 and 24px gaps, with 44px minimum tap targets and a bottom tab bar on phones. Controls stay ordinary web controls; the world speaks through palette, type, ruling and one signature move, the stamp. Dark mode is the same card at night: navy stock, sky-blue ink #88c6ff, and solid fills deepened to #10457f so white text still reads.\n\nDisplay lettering is self-hosted Archivo at 700 to 800, tight and sturdy, used for page titles and landing headings only. Everything else is the system stack, which keeps the app quick on phones in outdoor light.",
+    "keyCharacteristics": [
+      "Stamp-ink blue #0753b5 (dark #88c6ff) as the world's material, binding per PRODUCT.md.",
+      "White card stock on pale blue ground, sections divided by 1px ruled lines.",
+      "One circular, rough-edged SVG stamp records order state at every scale.",
+      "Seal-cap yellow appears only for \"needs attention\" and \"on its way\".",
+      "Archivo 700–800 for titles; system stack for body; tabular numerals for every price, quantity and order number.",
+      "Flat at rest; soft shadows only on things that float over the page."
+    ],
+    "rules": [
+      { "name": "The Ink Is the Material Rule", "body": "Blue covers real area on key screens (station strip, hero band, Reorder button, stamps). Do not reduce it to small accents on a grey app, and never swap the hue: #0753b5 / #88c6ff is binding.", "section": "colors" },
+      { "name": "The Seal Rule", "body": "Yellow means \"on its way\" or \"look at this\". It never decorates, never fills a button, and never carries body text on its own.", "section": "colors" },
+      { "name": "The Fill Is Not the Accent Rule", "body": "In dark mode, text-bearing blue areas use --fill (#10457f) while links and stamps use --accent (#88c6ff). Do not put white text on the accent.", "section": "colors" },
+      { "name": "The Two Voices Rule", "body": "Archivo is for h1 everywhere and h1/h2 on the landing page. In-app h2 and below stay on the system stack.", "section": "typography" },
+      { "name": "The Tabular Rule", "body": "Every price, quantity, count, total and order reference uses tabular numerals.", "section": "typography" },
+      { "name": "The Printed Card Rule", "body": "Cards never carry a shadow at rest. Separate with ruled lines and edges, not elevation.", "section": "elevation" }
+    ],
+    "dos": [
+      "Do use #0753b5 (dark #88c6ff) as the only accent, and give it real area: strips, bands, primary actions, stamps.",
+      "Do keep each stamp's state truthful to what it labels: filled means done, outline means in progress, dashed means cancelled, the ruled slot means the next order.",
+      "Do read stamps, order lists and tracking steps oldest to newest, left to right or top to bottom.",
+      "Do divide card sections with 1px #dbe8f6 ruled lines rather than gaps or shadows.",
+      "Do set every price, quantity and order number in tabular numerals.",
+      "Do keep tap targets at 44px or more and buttons and inputs at 48px.",
+      "Do use --fill (#10457f in dark) behind white text and --on-fill-muted for its secondary text."
+    ],
+    "donts": [
+      "Don't use seal yellow for anything but \"on its way\" or \"needs attention\".",
+      "Don't use a stamp as a bullet or ornament with no state behind it, or make the free slot imply a reward.",
+      "Don't put shadows on cards at rest; shadows belong to floating bars, toasts and the checkout submit.",
+      "Don't set in-app h2 and below in Archivo; the display face is for page titles and landing headings.",
+      "Don't invent ratings, fees, delivery times or station counts; show one station as one station.",
+      "Don't put white text on the dark-mode accent #88c6ff."
+    ]
+  }
+}

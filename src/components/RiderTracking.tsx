@@ -30,7 +30,7 @@ export default function RiderTracking({ id, status, onStatus, cancelButton }: {
         request.current = null
         if (!current) return
         if (error?.code === '42501') setSharing(false)
-        setMessage(error ? 'Location update failed. Check your connection and current assignment.' : 'Live location shared.')
+        setMessage(error ? 'Location update failed. Check your connection and current assignment.' : 'Sharing your location for this delivery.')
       })
     }, () => {
       if (!current) return
@@ -49,7 +49,13 @@ export default function RiderTracking({ id, status, onStatus, cancelButton }: {
     setBusy(false)
     if (error) setMessage('Delivery status could not be updated. Check your connection and assignment.')
     else {
-      if (next === 'delivered') setSharing(false)
+      if (next === 'delivered') {
+        setSharing(false)
+        // The trail is personal data: remove it as soon as the delivery is done. The
+        // database also clears it when the order status changes, so a failure here is safe.
+        await request.current
+        await supabase.rpc('clear_delivery_position', { target_delivery_id: id })
+      }
       onStatus(next)
     }
   }
@@ -69,7 +75,7 @@ export default function RiderTracking({ id, status, onStatus, cancelButton }: {
       {cancelButton}
     </>}
     {active && <>
-      <button type="button" disabled={busy} onClick={() => {
+      <button className="btn btn-secondary" type="button" disabled={busy} onClick={() => {
         if (sharing) void stopSharing()
         else if (navigator.geolocation) { setSharing(true); setMessage('Waiting for device location…') }
         else setMessage('Device location is unavailable.')

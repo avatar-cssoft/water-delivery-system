@@ -10,7 +10,7 @@ A web and mobile app where customers order water refills, pick a delivery slot, 
 | **Sprint 1** | User authentication & database setup | ✅ Completed | Sept 7 - Oct 14 2026 |
 | **Sprint 2** | Dashboard UI and API integration | ✅ Completed | Oct 15 - Oct 23, 2026 |
 | **Sprint 3** | Complete the end-to-end ordering and delivery system | ✅ Completed | Nov 4 - Nov 13, 2026 |
-| **Sprint 4** | Finalize and verify all remaining system features | 🚧 In Progress | Nov 14 - Nov 26, 2026 |
+| **Sprint 4** | Finalize and verify all remaining system features | ✅ Completed | Nov 14 - Nov 26, 2026 |
 
 ## DataBase Diagram
 <img width="1347" height="1418" alt="updated-schema-visualizer" src="https://github.com/user-attachments/assets/604c203e-f909-41bd-96d0-8f9cfaedcf79" />
@@ -72,6 +72,30 @@ Apply `supabase/migrations/20261125220000_delivery_tracking.sql` to the Supabase
 after the existing application tables, including `addresses`, are installed. The migration
 adds the drop-off fields and the authenticated delivery tracking functions. Validate the
 project's existing order, address, and delivery row-level security policies in staging.
+
+Apply `supabase/migrations/20261130100000_customer_checkout.sql` after the delivery
+tracking migration and before deploying the updated checkout. It saves orders and items
+together, handles retries, and reserves stock for each order. Set `VITE_DELIVERY_AREA`
+to the station's verified service area if it should appear on the homepage.
+
+### QA audit fixes (security, delivery rules, payments, privacy)
+
+Apply these after `20261130100000_customer_checkout.sql`, in this order, and test them
+on a local or branch database before production. The row-level security migration changes
+what staff and riders can read.
+
+1. `20261201100000_row_level_security.sql`: RLS on profiles, orders, order items,
+   deliveries and addresses. New profiles always start as `user`, and admins are promoted in the dashboard.
+2. `20261201110000_station_domain_and_checkout.sql`: station fees, minimum order, hours
+   (Asia/Manila) and delivery zones, refill vs new container, bulk prices, payment method,
+   all enforced in `place_customer_order`.
+3. `20261201120000_payment_proofs.sql`: a private storage bucket for GCash, Maya and bank receipts.
+4. `20261201130000_privacy_rights.sql`: data export and delete-account requests (RA 10173).
+
+After applying them, fill in the placeholder data: `station_zones` (real barangays, fees,
+coordinates), `station_payment_details`, and the station phone (`VITE_STATION_PHONE` or
+`stations.contact_phone`). Also replace the DPO contact in `src/pages/Privacy.tsx`. In Supabase Auth, turn on
+leaked-password protection, CAPTCHA and email confirmation.
 
 The map uses Leaflet and OpenStreetMap tiles by default. Set
 `VITE_MAP_TILE_URL` and `VITE_MAP_TILE_ATTRIBUTION` to use another tile provider.
