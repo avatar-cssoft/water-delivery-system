@@ -15,7 +15,8 @@ import {
   type CustomerOrder,
   type OrderDetails,
 } from '../lib/orders'
-import { primaryStation, stations } from '../lib/stations'
+import { useStation } from '../components/useStation'
+import { matchingBarangays, normalizeBarangay, sampleStations } from '../lib/stations'
 
 type History = { orders: CustomerOrder[]; details: Map<number, OrderDetails> }
 
@@ -70,8 +71,14 @@ export default function Home() {
   const customer = role === 'customer'
   const { history, failed, retry } = useOrderHistory(customer)
   const [query, setQuery] = useState('')
+  const [barangay, setBarangay] = useState('')
+  const primaryStation = useStation()
+  const stations = [primaryStation, ...sampleStations]
+  const barangayKey = normalizeBarangay(barangay)
   const matches = stations.filter(station =>
-    [station.name, station.area].join(' ').toLowerCase().includes(query.trim().toLowerCase()),
+    [station.name, station.area].join(' ').toLowerCase().includes(query.trim().toLowerCase())
+    // Stations with no delivery zone on record (the samples) can't be said to deliver there.
+    && (!barangayKey || matchingBarangays(station, barangay).length > 0),
   )
 
   const orders = history?.orders ?? []
@@ -92,6 +99,21 @@ export default function Home() {
           <label htmlFor="station-search">Search by station or area</label>
           <input id="station-search" type="search" value={query} onChange={event => setQuery(event.target.value)} />
         </div>
+        <div className="field home-search">
+          <label htmlFor="barangay-search">Your barangay</label>
+          <input
+            id="barangay-search"
+            type="search"
+            list="barangay-options"
+            autoComplete="off"
+            placeholder="For example Irisan, Camp 7 or Aurora Hill"
+            value={barangay}
+            onChange={event => setBarangay(event.target.value)}
+          />
+          <datalist id="barangay-options">
+            {(primaryStation.zones ?? []).map(zone => <option key={zone.barangay} value={zone.barangay} />)}
+          </datalist>
+        </div>
         {customer && !history && !failed && <Skeleton label="Loading your orders…" rows={2} />}
         {failed && <ErrorCard message="We couldn’t load your orders." onRetry={retry} />}
         {activeOrder && <ActiveOrder order={activeOrder} />}
@@ -109,7 +131,7 @@ export default function Home() {
       <section className="home-stations" aria-labelledby="stations-heading">
         <h2 id="stations-heading">Stations</h2>
         <p className="sr-only" role="status">
-          {query.trim() ? `${matches.length} ${matches.length === 1 ? 'station' : 'stations'} found` : ''}
+          {query.trim() || barangayKey ? `${matches.length} ${matches.length === 1 ? 'station' : 'stations'} found` : ''}
         </p>
         {matches.length > 0 ? (
           <ul className="station-grid" role="list">
@@ -120,8 +142,10 @@ export default function Home() {
             ))}
           </ul>
         ) : (
-          <EmptyState message={`No station matches “${query.trim()}”`}>
-            <button type="button" className="btn" onClick={() => setQuery('')}>Show all stations</button>
+          <EmptyState message={barangayKey
+            ? `No stations deliver to ${barangay.trim()} yet`
+            : `No station matches “${query.trim()}”`}>
+            <button type="button" className="btn" onClick={() => { setQuery(''); setBarangay('') }}>Show all stations</button>
           </EmptyState>
         )}
       </section>

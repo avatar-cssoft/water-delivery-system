@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Product } from '../../lib/api/products'
@@ -10,6 +10,12 @@ const { getUser, getProfile, placeOrder } = vi.hoisted(() => ({
   getUser: vi.fn(),
   getProfile: vi.fn(),
   placeOrder: vi.fn(),
+}))
+
+// Opening hours depend on the clock; these tests are about the form, so the station is open.
+vi.mock('../../lib/stations', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../lib/stations')>()),
+  openStatus: () => ({ open: true, label: 'Open until 7:00 PM' }),
 }))
 
 vi.mock('../../lib/supabase', () => ({
@@ -41,6 +47,10 @@ function addressBox() {
   return screen.getByLabelText('Delivery Address')
 }
 
+function chooseBarangay(value = 'Irisan') {
+  fireEvent.change(screen.getByLabelText('Barangay'), { target: { value } })
+}
+
 function renderCheckout() {
   return render(
     <MemoryRouter initialEntries={['/checkout']}>
@@ -55,6 +65,7 @@ function renderCheckout() {
 
 beforeEach(() => {
   localStorage.clear()
+  sessionStorage.clear()
   saveCart([{ product, quantity: 2 }])
   getUser.mockReset()
   getUser.mockResolvedValue({ data: { user: { id: 'u1' } }, error: null })
@@ -122,15 +133,17 @@ describe('Checkout delivery address', () => {
     fireEvent.click(useCenter)
     fireEvent.click(screen.getByRole('button', { name: 'Confirm pin' }))
     fireEvent.change(addressBox(), { target: { value: '14 Session Road, Baguio City' } })
+    chooseBarangay()
     fireEvent.click(screen.getByRole('button', { name: /^Place order/ }))
     expect(screen.getByRole('alert')).toHaveTextContent('Confirm the pin for this address')
     expect(placeOrder).not.toHaveBeenCalled()
     fireEvent.click(screen.getByRole('button', { name: 'Adjust drop-off pin' }))
     fireEvent.click(screen.getByRole('button', { name: 'Confirm pin' }))
+    chooseBarangay()
     fireEvent.click(screen.getByRole('button', { name: /^Place order/ }))
     expect(await screen.findByRole('heading', { name: 'Order placed' })).toBeInTheDocument()
     expect(placeOrder).toHaveBeenCalledWith('place_customer_order', expect.objectContaining({
-      latitude: 14.6, longitude: 121,
+      latitude: 16.4023, longitude: 120.596,
     }))
   })
 
@@ -157,6 +170,7 @@ describe('Checkout confirmation', () => {
     renderCheckout()
 
     await screen.findByDisplayValue(savedAddress)
+    chooseBarangay()
     fireEvent.click(screen.getByRole('button', { name: /^Place order/ }))
 
     expect(await screen.findByRole('heading', { name: 'Order placed' }))
@@ -196,7 +210,8 @@ describe('Checkout confirmation', () => {
       await act(async () => {
         await Promise.resolve()
       })
-      fireEvent.click(screen.getByRole('button', { name: /^Place order/ }))
+      chooseBarangay()
+    fireEvent.click(screen.getByRole('button', { name: /^Place order/ }))
       await act(async () => {
         await Promise.resolve()
         await Promise.resolve()
@@ -229,6 +244,7 @@ describe('Checkout confirmation', () => {
     placeOrder.mockRejectedValueOnce(new Error('network down'))
     const checkout = renderCheckout()
     await screen.findByDisplayValue(savedAddress)
+    chooseBarangay()
     fireEvent.click(screen.getByRole('button', { name: /^Place order/ }))
     expect(await screen.findByRole('alert')).toHaveTextContent('Try placing it again')
     expect(getCart()).toHaveLength(1)
@@ -236,6 +252,7 @@ describe('Checkout confirmation', () => {
 
     renderCheckout()
     await screen.findByDisplayValue(savedAddress)
+    chooseBarangay()
     fireEvent.click(screen.getByRole('button', { name: /^Place order/ }))
     expect(await screen.findByRole('heading', { name: 'Order placed' })).toBeInTheDocument()
     expect(placeOrder).toHaveBeenCalledTimes(2)
@@ -248,7 +265,8 @@ describe('Checkout confirmation', () => {
       renderCheckout()
       await act(async () => {})
       await act(async () => {
-        fireEvent.click(screen.getByRole('button', { name: /^Place order/ }))
+        chooseBarangay()
+    fireEvent.click(screen.getByRole('button', { name: /^Place order/ }))
       })
       await act(async () => {
         await vi.advanceTimersByTimeAsync(10000)
@@ -260,5 +278,114 @@ describe('Checkout confirmation', () => {
     } finally {
       vi.useRealTimers()
     }
+  })
+})
+
+describe('Checkout fees, coverage and payment', () => {
+  it('shows the subtotal, the delivery fee with its reason and a total that matches the button', async () => {
+    renderCheckout()
+    await screen.findByDisplayValue(savedAddress)
+    fireEvent.change(screen.getByLabelText('Floors up from the ground'), { target: { value: '3' } })
+    const summary = screen.getByRole('heading', { name: /Order summary/ }).closest('section')!
+    // 2 gallons at 30 = 60; base fee 20; 3 floors with 1 free = 2 x 10.
+    expect(within(summary).getByText('Subtotal').nextSibling).toHaveTextContent('₱60.00')
+    expect(within(summary).getByText('Base delivery fee').nextSibling).toHaveTextContent('₱20.00')
+    expect(within(summary).getByText(/2 floors up without a lift/).nextSibling).toHaveTextContent('₱20.00')
+    expect(within(summary).getByText('Total').nextSibling).toHaveTextContent('₱100.00')
+    expect(screen.getByRole('button', { name: 'Place order · ₱100.00' })).toBeInTheDocument()
+  })
+
+  it('warns before ordering when the barangay is outside the delivery zone, and sends nothing', async () => {
+    renderCheckout()
+    await screen.findByDisplayValue(savedAddress)
+    chooseBarangay('Itogon')
+    expect(screen.getByRole('alert')).toHaveTextContent(/isn’t one yet/)
+    fireEvent.click(screen.getByRole('button', { name: /^Place order/ }))
+    expect(await screen.findByText(/doesn’t deliver to Itogon yet/)).toBeInTheDocument()
+    expect(screen.getByLabelText('Barangay')).toHaveAttribute('aria-invalid', 'true')
+    expect(screen.getByLabelText('Barangay')).toHaveFocus()
+    expect(placeOrder).not.toHaveBeenCalled()
+  })
+
+  it('accepts alternate spellings of a barangay', async () => {
+    renderCheckout()
+    await screen.findByDisplayValue(savedAddress)
+    chooseBarangay('Brgy. Aurora Hill Proper')
+    fireEvent.click(screen.getByRole('button', { name: /^Place order/ }))
+    expect(await screen.findByRole('heading', { name: 'Order placed' })).toBeInTheDocument()
+  })
+
+  it('explains what happens next for each payment method and sends the chosen one', async () => {
+    renderCheckout()
+    await screen.findByDisplayValue(savedAddress)
+    const next = () => document.querySelector('.payment-next')!
+    expect(next()).toHaveTextContent(/Prepare exact change/)
+    fireEvent.click(screen.getByRole('radio', { name: /GCash/ }))
+    expect(next()).toHaveTextContent(/then enter the reference number/)
+    expect(next()).toHaveTextContent(/Awaiting payment/)
+    chooseBarangay()
+    fireEvent.click(screen.getByRole('button', { name: /^Place order/ }))
+    await screen.findByRole('heading', { name: 'Order placed' })
+    expect(placeOrder).toHaveBeenCalledWith('place_customer_order', expect.objectContaining({
+      payment_choice: 'gcash', delivery_barangay: 'Irisan', delivery_floors: 0, expected_total: 80,
+    }))
+  })
+
+  it('asks for the reference number after a GCash order', async () => {
+    placeOrder.mockResolvedValue({
+      data: { id: 123, order_reference: 'ORD-123', total: 80, payment_method: 'gcash', payment_status: 'awaiting_payment' },
+      error: null,
+    })
+    renderCheckout()
+    await screen.findByDisplayValue(savedAddress)
+    fireEvent.click(screen.getByRole('radio', { name: /GCash/ }))
+    chooseBarangay()
+    fireEvent.click(screen.getByRole('button', { name: /^Place order/ }))
+    await screen.findByRole('heading', { name: 'Order placed' })
+    expect(screen.getByLabelText('Payment reference number')).toBeInTheDocument()
+    expect(screen.getByLabelText(/Screenshot of your receipt/)).toHaveAttribute('accept', 'image/jpeg,image/png,image/webp')
+  })
+
+  it.each([
+    [{ message: 'CHECKOUT_STOCK', details: '1', hint: 'Round gallon refill' }, /Round gallon refill is out of stock/],
+    [{ message: 'CHECKOUT_MINIMUM', details: '2' }, /minimum order is 2 gallons/],
+    [{ message: 'CHECKOUT_HOURS', details: '07:00' }, /Orders open at 7:00 AM/],
+    [{ message: 'CHECKOUT_ZONE' }, /doesn’t deliver to that barangay/],
+    [{ message: 'CHECKOUT_QUANTITY', details: '1', hint: 'Round gallon refill' }, /at most 50 of Round gallon refill/],
+    [{ message: 'CHECKOUT_PRICE' }, /Prices or fees changed/],
+  ])('explains the server answer %j in plain words', async (serverError, expected) => {
+    placeOrder.mockResolvedValue({ data: null, error: serverError })
+    renderCheckout()
+    await screen.findByDisplayValue(savedAddress)
+    chooseBarangay()
+    fireEvent.click(screen.getByRole('button', { name: /^Place order/ }))
+    await screen.findAllByRole('alert')
+    expect(screen.getAllByRole('alert').map(alert => alert.textContent).join(' ')).toMatch(expected)
+  })
+
+  it('disables ordering while offline and says why', async () => {
+    renderCheckout()
+    await screen.findByDisplayValue(savedAddress)
+    const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+    try {
+      act(() => { window.dispatchEvent(new Event('offline')) })
+      const button = screen.getByRole('button', { name: /Offline/ })
+      expect(button).toBeDisabled()
+    } finally {
+      online.mockRestore()
+      act(() => { window.dispatchEvent(new Event('online')) })
+    }
+  })
+
+  it('keeps the request id in sessionStorage so a reload reuses it', async () => {
+    placeOrder.mockRejectedValueOnce(new Error('network down'))
+    const first = renderCheckout()
+    await screen.findByDisplayValue(savedAddress)
+    chooseBarangay()
+    fireEvent.click(screen.getByRole('button', { name: /^Place order/ }))
+    await screen.findByRole('alert')
+    const stored = JSON.parse(sessionStorage.getItem('water_delivery_checkout_u1') ?? 'null')
+    expect(stored.id).toBe(placeOrder.mock.calls[0][1].request_id)
+    first.unmount()
   })
 })

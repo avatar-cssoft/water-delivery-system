@@ -47,6 +47,9 @@ describe('Driver deliveries', () => {
         status: 'pending',
         total_amount: 120,
         delivery_address: '1 Delivery Road, Barangay Central, Baguio City, Benguet',
+        recipient_name: 'Maria Santos',
+        landmark: 'Across the chapel, blue gate',
+        empties_to_collect: 2,
       },
     ]
     customerRows = [{ id: 'customer-1', phone: '+63 912 345 6789' }]
@@ -109,10 +112,11 @@ describe('Driver deliveries', () => {
     expect(
       screen.queryByText('Order date', { selector: 'dt' }),
     ).not.toBeInTheDocument()
-    expect(screen.getByRole('link', { name: '+63 912 345 6789' })).toHaveAttribute(
-      'href',
-      'tel:+63 912 345 6789',
-    )
+    // Riders get the first name, landmark and the station's line, never the customer's phone.
+    expect(screen.queryByText(/912 345 6789/)).not.toBeInTheDocument()
+    expect(screen.getByText('Maria')).toBeInTheDocument()
+    expect(screen.getByText('Across the chapel, blue gate')).toBeInTheDocument()
+    expect(screen.getByText('2')).toBeInTheDocument()
     expect(screen.getByText('Total: ₱120.00')).toHaveStyle({
       minWidth: '140px',
       height: '38px',
@@ -140,11 +144,8 @@ describe('Driver deliveries', () => {
       method: 'select',
       args: ['*'],
     })
-    expect(queryCalls).toContainEqual({
-      table: 'profiles',
-      method: 'in',
-      args: ['id', ['customer-1']],
-    })
+    // Riders never read customer profiles.
+    expect(queryCalls.some(call => call.table === 'profiles')).toBe(false)
   })
 
   it.each([

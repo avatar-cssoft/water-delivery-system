@@ -4,6 +4,7 @@ import { getCurrentUserRole } from '../../lib/api/auth'
 import { supabase } from '../../lib/supabase'
 import { appPath } from '../../lib/navigation'
 import DeliveryMap from '../../components/DeliveryMap'
+import PaymentReview from '../../components/PaymentReview'
 import { deliveryPoint } from '../../lib/deliveryMap'
 
 type Profile = {
@@ -407,6 +408,7 @@ function Orders() {
 
                       <td style={cellStyle}>
                         ₱{Number(order.total_amount).toFixed(2)}
+                        <PaymentReview orderId={order.id} />
                       </td>
 
                       <td style={cellStyle}>

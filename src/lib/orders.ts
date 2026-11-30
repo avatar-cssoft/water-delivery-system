@@ -1,4 +1,5 @@
 import { supabase } from './supabase'
+import { withTimeout } from './network'
 
 export type CustomerOrder = {
   id: number
@@ -9,6 +10,17 @@ export type CustomerOrder = {
   delivery_address: string
   delivery_latitude?: number | null
   delivery_longitude?: number | null
+  /** The fields below arrive once the station-domain migration is applied. */
+  total_amount?: number | string | null
+  subtotal?: number | string | null
+  delivery_fee?: number | string | null
+  payment_method?: string | null
+  payment_status?: string | null
+  payment_reference?: string | null
+  landmark?: string | null
+  barangay?: string | null
+  floors?: number | null
+  empties_to_collect?: number | null
 }
 
 export type OrderItem = { productId: number; quantity: number; name: string | null }
@@ -22,16 +34,16 @@ export type OrderDetails = {
 
 /** The signed-in customer's orders, newest first. `legacy` means no tracking migration. */
 export async function fetchCustomerOrders(userId: string, orderId?: string) {
-  const tracking = await supabase.rpc('get_customer_tracking_orders', {
+  const tracking = await withTimeout(supabase.rpc('get_customer_tracking_orders', {
     target_order_id: orderId ?? null,
-  })
+  }))
 
   if (tracking.error?.code === 'PGRST202') {
     let legacyOrders = supabase.from('orders')
       .select('id, order_reference, status, order_date, delivery_address')
       .eq('user_id', userId)
     if (orderId) legacyOrders = legacyOrders.eq('id', orderId)
-    const fallback = await legacyOrders.order('id', { ascending: false })
+    const fallback = await withTimeout(legacyOrders.order('id', { ascending: false }))
     if (fallback.error) throw fallback.error
     return { orders: (fallback.data ?? []) as CustomerOrder[], legacy: true }
   }
@@ -136,6 +148,20 @@ export function orderState(status: string): 'delivered' | 'active' | 'cancelled'
   if (normalized === 'delivered') return 'delivered'
   if (normalized === 'cancelled' || normalized === 'failed') return 'cancelled'
   return 'active'
+}
+
+/** The first word of a name, or undefined when there is none (riders see no surnames). */
+export function firstName(name: string | null | undefined): string | undefined {
+  return name?.trim().split(/\s+/)[0] || undefined
+}
+
+/** "just now", "3 min ago", "2 hours ago". */
+export function updatedAgo(from: number, now: number): string {
+  const minutes = Math.max(0, Math.floor((now - from) / 60000))
+  if (minutes < 1) return 'just now'
+  if (minutes < 60) return `${minutes} min ago`
+  const hours = Math.floor(minutes / 60)
+  return `${hours} ${hours === 1 ? 'hour' : 'hours'} ago`
 }
 
 export const orderReference = (order: Pick<CustomerOrder, 'id' | 'order_reference'>) =>

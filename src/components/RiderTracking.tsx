@@ -49,7 +49,13 @@ export default function RiderTracking({ id, status, onStatus, cancelButton }: {
     setBusy(false)
     if (error) setMessage('Delivery status could not be updated. Check your connection and assignment.')
     else {
-      if (next === 'delivered') setSharing(false)
+      if (next === 'delivered') {
+        setSharing(false)
+        // The trail is personal data: remove it as soon as the delivery is done. The
+        // database also clears it when the order status changes, so a failure here is safe.
+        await request.current
+        await supabase.rpc('clear_delivery_position', { target_delivery_id: id })
+      }
       onStatus(next)
     }
   }

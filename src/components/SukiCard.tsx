@@ -32,7 +32,9 @@ export default function SukiCard({ station, orders, details }: {
         return
       }
       navigate('/cart', missed > 0 ? {
-        state: { notice: `${missed} ${missed === 1 ? 'item' : 'items'} from your last order couldn’t be added.` },
+        state: {
+          notice: `Added ${added} of ${added + missed} from your last order. ${missed} ${missed === 1 ? 'item' : 'items'} couldn’t be added because ${missed === 1 ? 'it is' : 'they are'} out of stock or no longer sold.`,
+        },
       } : undefined)
     } catch {
       setProblem('We couldn’t load the station’s products. Check your connection and try again.')

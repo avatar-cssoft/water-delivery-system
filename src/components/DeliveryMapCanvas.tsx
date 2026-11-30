@@ -21,7 +21,15 @@ export default function DeliveryMap({ markers, onPick, label = 'Delivery map' }:
 
   useEffect(() => {
     if (!container.current) return
-    const instance = L.map(container.current, { scrollWheelZoom: false }).setView([14.6, 121], 11)
+    // Respect the device's reduced-motion setting: no animated zoom, fade or marker slide.
+    const calm = typeof window.matchMedia === 'function'
+      && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    const instance = L.map(container.current, {
+      scrollWheelZoom: false,
+      zoomAnimation: !calm,
+      fadeAnimation: !calm,
+      markerZoomAnimation: !calm,
+    }).setView([16.4023, 120.596], 13)
     const tiles = L.tileLayer(import.meta.env.VITE_MAP_TILE_URL || 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
       maxZoom: 19,
       attribution: import.meta.env.VITE_MAP_TILE_ATTRIBUTION || '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
@@ -67,7 +75,7 @@ export default function DeliveryMap({ markers, onPick, label = 'Delivery map' }:
           if (center) onPick({ latitude: center.lat, longitude: center.lng })
         }}>Use map center</button>
       )}
-      {tileError && <p role="status">Some map tiles could not load. Use the written address for delivery.</p>}
+      {tileError && <p role="status" className="map-fallback">Map unavailable. Your written address will be used for delivery, so you can still place your order.</p>}
     </div>
   )
 }

@@ -5,6 +5,7 @@ import Wordmark from '../../components/Wordmark'
 import { Link, useLocation } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
 import { normalizeMobile } from '../../lib/validation/register'
+import { describeSignUpError } from '../../lib/authErrors'
 
 interface RegisterInput {
   firstName: string
@@ -44,6 +45,8 @@ function Register() {
   const [loading, setLoading] = useState(false)
   const [fieldError, setFieldError] = useState<{ field: keyof RegisterInput; message: string } | null>(null)
   const [showPassword, setShowPassword] = useState(false)
+  // Separate from agreeing to the privacy notice: marketing texts are opt-in only.
+  const [marketingOptIn, setMarketingOptIn] = useState(false)
 
   const handleChange = (e: ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target
@@ -70,6 +73,7 @@ function Register() {
       const control = form.elements.namedItem(field)
       if (control instanceof HTMLInputElement) control.focus()
     }
+    const privacyBox = form.elements.namedItem('privacyNotice')
 
     const requiredFields: (keyof RegisterInput)[] = [
       'firstName',
@@ -118,6 +122,12 @@ function Register() {
       return
     }
 
+    if (privacyBox instanceof HTMLInputElement && !privacyBox.checked) {
+      setError('Please confirm you have read the privacy notice to create an account.')
+      privacyBox.focus()
+      return
+    }
+
     setLoading(true)
 
     try {
@@ -137,12 +147,13 @@ function Register() {
             city: values.city.trim(),
             province: values.province.trim(),
             postal_code: values.postalCode.trim(),
+            marketing_sms_opt_in: marketingOptIn,
           },
         },
       })
 
       if (signUpError) {
-        setError(signUpError.message)
+        setError(describeSignUpError(signUpError))
         return
       }
 
@@ -152,15 +163,12 @@ function Register() {
       }
 
       setValues(EMPTY)
+      setMarketingOptIn(false)
       setMessage(
         'Registration successful! Please check your email if confirmation is required, then log in.',
       )
     } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : 'An unexpected error occurred.',
-      )
+      setError(describeSignUpError(err))
     } finally {
       setLoading(false)
     }
@@ -225,16 +233,16 @@ function Register() {
             {field('firstName', 'First Name *', { autoComplete: 'given-name', maxLength: 100, required: true })}
             {field('lastName', 'Last Name *', { autoComplete: 'family-name', maxLength: 100, required: true })}
             {field('middleInitial', 'Middle Initial', { autoComplete: 'additional-name', maxLength: 5 })}
-            {field('phone', 'Mobile Number *', { type: 'tel', autoComplete: 'tel', placeholder: '+639XXXXXXXXX or 09XXXXXXXXX', maxLength: 20, required: true })}
+            {field('phone', 'Mobile Number *', { type: 'tel', inputMode: 'tel', autoComplete: 'tel', placeholder: '+639XXXXXXXXX or 09XXXXXXXXX', maxLength: 20, required: true })}
           </fieldset>
 
           <fieldset>
             <legend>Delivery address</legend>
-            {field('street', 'Street / House Number *', { autoComplete: 'street-address', maxLength: 255, required: true }, true)}
-            {field('barangay', 'Barangay *', { maxLength: 100, required: true })}
-            {field('city', 'City / Municipality *', { maxLength: 100, required: true })}
-            {field('province', 'Province *', { maxLength: 100, required: true })}
-            {field('postalCode', 'Postal Code *', { inputMode: 'numeric', maxLength: 4, required: true })}
+            {field('street', 'Street / House Number *', { autoComplete: 'address-line1', maxLength: 255, required: true }, true)}
+            {field('barangay', 'Barangay *', { autoComplete: 'address-level3', maxLength: 100, required: true })}
+            {field('city', 'City / Municipality *', { autoComplete: 'address-level2', maxLength: 100, required: true })}
+            {field('province', 'Province *', { autoComplete: 'address-level1', maxLength: 100, required: true })}
+            {field('postalCode', 'Postal Code *', { inputMode: 'numeric', autoComplete: 'postal-code', maxLength: 4, required: true })}
           </fieldset>
 
           <fieldset>
@@ -244,7 +252,27 @@ function Register() {
             {field('confirmPassword', 'Confirm Password *', { autoComplete: 'new-password', required: true })}
           </fieldset>
 
-          {error && <FieldError>{error}</FieldError>}
+          <fieldset>
+            <legend>Privacy</legend>
+            <div className="checkbox-field">
+              <input id="privacyNotice" name="privacyNotice" type="checkbox" required />
+              <label htmlFor="privacyNotice">
+                I have read the <Link to="/privacy" target="_blank" rel="noreferrer">privacy notice</Link> and agree that Avatar uses my details to deliver my orders. *
+              </label>
+            </div>
+            <div className="checkbox-field">
+              <input
+                id="marketingSms"
+                name="marketingSms"
+                type="checkbox"
+                checked={marketingOptIn}
+                onChange={event => setMarketingOptIn(event.target.checked)}
+              />
+              <label htmlFor="marketingSms">Text me promotions and offers. This is optional and you can turn it off any time.</label>
+            </div>
+          </fieldset>
+
+          {error && <FieldError id="register-error">{error}</FieldError>}
           {message && <p role="status">{message}</p>}
 
           <button className="btn btn-block" type="submit" disabled={loading}>

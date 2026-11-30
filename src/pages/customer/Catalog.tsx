@@ -2,9 +2,13 @@ import ProductPhotoPlaceholder from '../../components/ProductPhotoPlaceholder'
 import { MinusIcon, PlusIcon } from '../../components/Icons'
 import { EmptyState, ErrorCard, Skeleton } from '../../components/Feedback'
 import { useCartCount } from '../../components/useCartCount'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   getProducts,
+  lineLimit,
+  productKind,
+  unitPriceFor,
+  MAX_LINE_QUANTITY,
   subscribeToProducts,
   applyProductChange,
   formatContainerSize,
@@ -12,9 +16,11 @@ import {
   type Product,
   type ProductChange,
 } from '../../lib/api/products'
-import { addToCart, getCart, removeOneFromCart } from '../../lib/cart'
+import { getCart, removeOneFromCart, tryAddToCart } from '../../lib/cart'
 import { Link } from 'react-router-dom'
-import { primaryStation, stationArea } from '../../lib/stations'
+import { stationArea, feeText, hoursText, minimumText, openStatus } from '../../lib/stations'
+import { useStation } from '../../components/useStation'
+import { cartSubtotal } from '../../lib/pricing'
 
 export default function Catalog() {
   const [products, setProducts] = useState<Product[]>([])
@@ -25,12 +31,25 @@ export default function Catalog() {
   // Products whose price a live update just changed; each one flashes once.
   const [repriced, setRepriced] = useState<ReadonlySet<number>>(new Set())
   const cartCount = useCartCount()
+  const primaryStation = useStation()
+  const status = openStatus(primaryStation)
   const cart = getCart()
   const listedProducts = products.filter(product => product.listed !== false)
-  const cartTotal = cart.reduce((sum, item) => {
-    const current = products.find(product => product.id === item.product.id) ?? item.product
-    return sum + current.price * item.quantity
-  }, 0)
+  const cartTotal = cartSubtotal(cart.map(item => ({
+    product: products.find(product => product.id === item.product.id) ?? item.product,
+    quantity: item.quantity,
+  })))
+  // The Add button of a product whose last unit was just removed, so keyboard and
+  // screen reader users land on it instead of losing their place.
+  const addButtons = useRef(new Map<number, HTMLButtonElement | null>())
+  const focusAdd = useRef<number | null>(null)
+
+  // Runs after every render, so it lands right after the stepper turns back into Add.
+  useEffect(() => {
+    if (focusAdd.current === null) return
+    addButtons.current.get(focusAdd.current)?.focus()
+    focusAdd.current = null
+  })
 
   useEffect(() => {
     let active = true
@@ -101,8 +120,16 @@ export default function Catalog() {
   }, [feedback])
 
   function handleAddToCart(product: Product) {
-    if (!addToCart(product)) {
-      setFeedback({ added: false, message: `You can’t add more ${product.name} to your cart right now.` })
+    const result = tryAddToCart(product)
+    if (result !== 'added') {
+      setFeedback({
+        added: false,
+        message: result === 'limit'
+          ? `You can order at most ${lineLimit(product)} of ${product.name} at a time.`
+          : result === 'stock'
+            ? `All ${product.stock} available units of ${product.name} are already in your cart.`
+            : `${product.name} is out of stock right now.`,
+      })
       return
     }
     const quantity = getCart().find(item => item.product.id === product.id)?.quantity ?? 0
@@ -110,8 +137,10 @@ export default function Catalog() {
   }
 
   function handleRemoveOne(product: Product) {
+    const wasLast = (getCart().find(item => item.product.id === product.id)?.quantity ?? 0) <= 1
     removeOneFromCart(product.id)
     setFeedback(null)
+    if (wasLast) focusAdd.current = product.id
   }
 
   return (
@@ -121,9 +150,22 @@ export default function Catalog() {
           <div>
             <h1>{primaryStation.name}</h1>
             <p>{stationArea(primaryStation)}</p>
+            <ul className="station-facts" aria-label="Delivery details">
+              {status && <li className="station-open" data-open={status.open}><strong>{status.label}</strong></li>}
+              {[feeText(primaryStation), minimumText(primaryStation), hoursText(primaryStation)]
+                .filter((fact): fact is string => Boolean(fact))
+                .map(fact => <li key={fact}>{fact}</li>)}
+            </ul>
           </div>
           <Link to="/stations">Change station</Link>
         </header>
+        {status && !status.open && (
+          <div className="card-section">
+            <div className="notice notice-attention">
+              <p>The station is closed right now. You can fill your cart, but it can only take orders during its hours.</p>
+            </div>
+          </div>
+        )}
 
         {loading ? (
           <div className="card-section"><Skeleton label="Loading products..." /></div>
@@ -143,14 +185,27 @@ export default function Catalog() {
             {listedProducts.map(product => {
               const inCart = cart.find(item => item.product.id === product.id)?.quantity ?? 0
               const unavailable = !product.available || product.stock <= 0
-              const atLimit = !unavailable && inCart >= product.stock
+              const atStockLimit = !unavailable && inCart >= product.stock
+              const atCap = !unavailable && !atStockLimit && inCart >= lineLimit(product)
+              const atLimit = atStockLimit || atCap
+              const kind = productKind(product)
+              const reasonId = `product-reason-${product.id}`
+              const bulk = (product.tiers ?? []).filter(tier => tier.unitPrice < product.price)
               return (
                 <li key={product.id}>
                   <article className={unavailable ? 'product-row is-unavailable' : 'product-row'}>
                     <ProductPhotoPlaceholder />
                     <div className="product-info">
                       <h2>{product.name}</h2>
-                      <p>{formatContainerSize(product.containerSize)}</p>
+                      <p className="product-kind" data-kind={kind}>
+                        <strong>{kind === 'refill' ? 'Refill' : 'New container with water'}</strong>
+                        {' · '}<span>{formatContainerSize(product.containerSize)}</span>
+                      </p>
+                      <p className="product-kind-note">
+                        {kind === 'refill'
+                          ? 'Have your empty jug ready. The rider swaps it for a full one.'
+                          : 'Includes a new container, so there is nothing to swap.'}
+                      </p>
                       {product.description && <p>{product.description}</p>}
                       <p
                         key={product.price}
@@ -158,10 +213,20 @@ export default function Catalog() {
                       >
                         {formatPrice(product.price)} each
                       </p>
+                      {bulk.map(tier => (
+                        <p key={tier.minQuantity} className="price-bulk">
+                          {tier.minQuantity}+ at {formatPrice(tier.unitPrice)} each (bulk price)
+                        </p>
+                      ))}
+                      {inCart > 1 && unitPriceFor(product, inCart) < product.price && (
+                        <p className="price-bulk">
+                          Your cart: {inCart} × {formatPrice(unitPriceFor(product, inCart))} (bulk price)
+                        </p>
+                      )}
                     </div>
                     <div className="product-buy">
-                      <p>{unavailable ? 'Out of stock' : product.stock <= 5 ? `Only ${product.stock} left` : 'In stock'}</p>
-                      <div className="stepper">
+                      <p id={reasonId}>{unavailable ? 'Out of stock' : product.stock <= 5 ? `Only ${product.stock} left` : 'In stock'}</p>
+                      <div className="stepper" role="group" aria-label={`${product.name} quantity`}>
                         {inCart > 0 && (
                           <button
                             type="button"
@@ -180,14 +245,17 @@ export default function Catalog() {
                         <button
                           type="button"
                           className={inCart > 0 ? undefined : 'stepper-add'}
+                          ref={element => { addButtons.current.set(product.id, element) }}
                           aria-label={`Add to Cart: ${product.name}`}
+                          aria-describedby={unavailable ? reasonId : atLimit ? `${reasonId}-limit` : undefined}
                           disabled={unavailable || atLimit}
                           onClick={() => handleAddToCart(product)}
                         >
                           {inCart > 0 ? <PlusIcon /> : 'Add'}
                         </button>
                       </div>
-                      {atLimit && <p className="basis-full">All available units are in your cart.</p>}
+                      {atStockLimit && <p id={`${reasonId}-limit`} className="basis-full">All available units are in your cart.</p>}
+                      {atCap && <p id={`${reasonId}-limit`} className="basis-full">You can order at most {Math.min(lineLimit(product), MAX_LINE_QUANTITY)} at a time.</p>}
                     </div>
                   </article>
                 </li>

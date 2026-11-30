@@ -1,13 +1,40 @@
 import { Link } from 'react-router-dom'
 import Stamp from './Stamp'
-import { stationArea, type Station } from '../lib/stations'
+import {
+  feeText,
+  hoursText,
+  minimumText,
+  openStatus,
+  stationArea,
+  type Station,
+} from '../lib/stations'
+
+/** Fee, minimum order and today's hours, as text, so none of it depends on colour. */
+function StationFacts({ station }: { station: Station }) {
+  const status = openStatus(station)
+  const facts = [feeText(station), minimumText(station)].filter(Boolean)
+  const hours = hoursText(station)
+  if (!status && facts.length === 0) return null
+
+  return (
+    <ul className="station-facts" aria-label={`${station.name} delivery details`}>
+      {status && (
+        <li className="station-open" data-open={status.open}>
+          <strong>{status.label}</strong>
+        </li>
+      )}
+      {facts.map((fact) => <li key={fact}>{fact}</li>)}
+      {hours && <li>{hours}</li>}
+    </ul>
+  )
+}
 
 /** One station listing. `orderCount` is the signed-in customer's orders there. */
 export default function StationCard({ station, orderCount = 0 }: { station: Station; orderCount?: number }) {
   if (station.sample || !station.storefront) {
     // A sample listing: same card, but no link and no claim that it takes orders.
     return (
-      <article className="station-card is-sample">
+      <article className="station-card is-sample" aria-label={`${station.name}, sample listing, no photo`}>
         <div className="station-card-placeholder" aria-hidden="true">
           <Stamp state="slot" size={56} />
         </div>
@@ -25,10 +52,11 @@ export default function StationCard({ station, orderCount = 0 }: { station: Stat
 
   return (
     <Link className="station-card" to={station.storefront}>
-      {station.photo && <img src={station.photo} alt="" width="930" height="610" />}
+      {station.photo && <img src={station.photo} alt={`${station.name} storefront`} width="930" height="610" />}
       <div className="station-card-body">
         <h3>{station.name}</h3>
         <p>{stationArea(station)}</p>
+        <StationFacts station={station} />
         <div className="station-card-footer">
           <span className="station-card-action">
             Shop this station
