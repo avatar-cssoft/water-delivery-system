@@ -1,8 +1,11 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { describeLoginError, describeSignUpError } from './authErrors'
 import { describeCheckoutError, describePaymentError } from './checkoutErrors'
 import { RequestTimeoutError, withTimeout } from './network'
 import { titleForPath } from './pageTitles'
+
+// CI has no Supabase env vars, so stub the client these modules import.
+vi.mock('./supabase', () => ({ supabase: {} }))
 
 const products = [{ id: 7, name: 'Slim gallon refill' }]
 

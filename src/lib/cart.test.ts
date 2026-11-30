@@ -1,8 +1,11 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Product } from './api/products'
 import {
   clearSessionData, getCart, parseCart, restoreLine, saveCart, setCartOwner, tryAddToCart,
 } from './cart'
+
+// CI has no Supabase env vars, so stub the client these modules import.
+vi.mock('./supabase', () => ({ supabase: {} }))
 
 const round: Product = {
   id: 1, name: 'Round gallon refill', description: null, price: 30, stock: 100, containerSize: '5 gal', available: true,
