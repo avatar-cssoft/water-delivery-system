@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom'
 import { useEffect, useState } from 'react'
 
 import { supabase } from '../../lib/supabase'
@@ -57,9 +58,7 @@ function EmployeeHome() {
 
       <p>Manage customer orders and deliveries here.</p>
 
-      <button onClick={() => (window.location.href = appPath('/employee/orders'))}>
-        View Orders
-      </button>
+      <Link className="btn" to="/employee/orders">View Orders</Link>
     </div>
   )
 }

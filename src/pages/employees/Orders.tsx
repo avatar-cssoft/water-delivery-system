@@ -444,7 +444,6 @@ function Orders() {
 
 const pageStyle: React.CSSProperties = {
   padding: '24px',
-  fontFamily: 'Arial, sans-serif',
   color: 'var(--text)',
 }
 

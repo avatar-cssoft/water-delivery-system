@@ -61,7 +61,7 @@ it('shows order status from the legacy schema when the tracking migration is mis
   openTracking('/orders/42/track')
   expect(await screen.findByRole('heading', { name: 'Order #42' })).toBeInTheDocument()
   expect(screen.getByRole('status')).toHaveTextContent('Out for delivery')
-  expect(screen.getByText(/Live rider location is unavailable/)).toBeInTheDocument()
+  expect(screen.getByText(/Rider location is unavailable/)).toBeInTheDocument()
   expect(from).toHaveBeenCalledWith('orders')
   expect(filters.eq).toHaveBeenCalledWith('user_id', 'customer')
   expect(filters.eq).toHaveBeenCalledWith('id', '42')

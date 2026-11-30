@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom'
 import { LIMITS, normalizeMobile, validateName } from '../../lib/validation/register'
 import { supabase } from '../../lib/supabase'
 import { appPath } from '../../lib/navigation'
+import { ErrorCard, FieldError, Skeleton } from '../../components/Feedback'
 
 type Profile = {
   id: string
@@ -135,15 +136,27 @@ function UserAccounts() {
 
   // Show loading and error states before rendering the profile.
   if (loading) {
-    return <p>Loading account...</p>
+    return (
+      <div className="page page-narrow">
+        <Skeleton label="Loading account..." />
+      </div>
+    )
   }
 
   if (error && !profile) {
-    return <p>Error: {error}</p>
+    return (
+      <div className="page page-narrow">
+        <ErrorCard message={`Error: ${error}`} onRetry={() => window.location.reload()} />
+      </div>
+    )
   }
 
   if (!profile) {
-    return <p>Profile not found.</p>
+    return (
+      <div className="page page-narrow">
+        <ErrorCard message="Profile not found." />
+      </div>
+    )
   }
 
   // Check form changes and format profile values for display.
@@ -298,41 +311,55 @@ function UserAccounts() {
 
 
   return (
-    <div className="account-page">
+    <div className="page page-narrow account-page stack">
       <h1>My Account</h1>
 
-      {error && <p className="profile-save-notice profile-save-error" role="alert">{error}</p>}
+      {error && <ErrorCard message={error} />}
       {/* Profile View Mode (before editing) */}
       {!editing && (
-        <div className="profile-view-mode">
-
-          <section className="profile-details" aria-label="Profile details">
-            <p>
-              <strong>First Name:</strong> {formatName(profile.first_name)}
-            </p>
-            <p>
-              <strong>Middle Initial:</strong>{' '}
-              {profile.middle_initial
-                ? `${profile.middle_initial.charAt(0).toUpperCase()}.`
-                : '—'}
-            </p>
-            <p>
-              <strong>Last Name:</strong> {formatName(profile.last_name)}
-            </p>
-            <p>
-              <strong>Primary Address:</strong> {profile.address}
-            </p>
-            <p>
-              <strong>Phone:</strong> {formatPhone(profile.phone)}
-            </p>
-            <p>
-              <strong>Role:</strong>{' '}
-              {profile.role.charAt(0).toUpperCase() + profile.role.slice(1)}
-            </p>
-            <button type="button" onClick={handleEdit}>
-              Edit Profile
-            </button>
+        <div className="stack">
+          <section className="card" aria-label="Profile details">
+            <dl className="ruled-list">
+              <div className="ruled-row">
+                <dt>Name</dt>
+                <dd>
+                  {[
+                    formatName(profile.first_name),
+                    profile.middle_initial && `${profile.middle_initial.charAt(0).toUpperCase()}.`,
+                    formatName(profile.last_name),
+                  ].filter(Boolean).join(' ')}
+                </dd>
+              </div>
+              <div className="ruled-row">
+                <dt>Phone</dt>
+                <dd className="tabular">{formatPhone(profile.phone)}</dd>
+              </div>
+              <div className="ruled-row">
+                <dt>Primary address</dt>
+                <dd>{profile.address}</dd>
+              </div>
+              {/* Staff share this page; a customer doesn't need to see their role. */}
+              {!['user', 'customer'].includes(profile.role) && (
+                <div className="ruled-row">
+                  <dt>Role</dt>
+                  <dd>{profile.role.charAt(0).toUpperCase() + profile.role.slice(1)}</dd>
+                </div>
+              )}
+            </dl>
+            <div className="card-section border-t border-(--rule)">
+              <button type="button" className="btn btn-secondary btn-block" onClick={handleEdit}>
+                Edit Profile
+              </button>
+            </div>
           </section>
+          <nav className="settings-list" aria-label="Account">
+            <Link className="settings-action" to="/account/address-logbook">
+              Saved addresses
+            </Link>
+            <Link className="settings-action" to="/settings">
+              Settings
+            </Link>
+          </nav>
         </div>
       )}
 
@@ -340,6 +367,7 @@ function UserAccounts() {
       {editing && formValues && (
         <div className="profile-edit-mode">
           <form
+            className="form-card"
             aria-label="Edit profile"
             onSubmit={(event) => event.preventDefault()}
           >
@@ -352,10 +380,11 @@ function UserAccounts() {
                 onChange={(event) => handleChange('first_name', event.target.value)}
                 maxLength={LIMITS.name.max}
                 aria-invalid={!firstNameIsValid}
+                aria-describedby={firstNameIsValid ? undefined : 'first_name-error'}
                 disabled={saving}
                 required
               />
-              {!firstNameIsValid && <p role="alert">{firstNameResult.error}</p>}
+              {!firstNameIsValid && <FieldError id="first_name-error">{firstNameResult.error}</FieldError>}
             </div>
 
             <div>
@@ -373,10 +402,11 @@ function UserAccounts() {
                   )
                 }
                 aria-invalid={!middleInitialIsValid}
+                aria-describedby={middleInitialIsValid ? undefined : 'middle_initial-error'}
                 disabled={saving}
               />
               {!middleInitialIsValid && (
-                <p role="alert">Enter up to two letters for the middle initial.</p>
+                <FieldError id="middle_initial-error">Enter up to two letters for the middle initial.</FieldError>
               )}
             </div>
 
@@ -389,10 +419,11 @@ function UserAccounts() {
                 onChange={(event) => handleChange('last_name', event.target.value)}
                 maxLength={LIMITS.name.max}
                 aria-invalid={!lastNameIsValid}
+                aria-describedby={lastNameIsValid ? undefined : 'last_name-error'}
                 disabled={saving}
                 required
               />
-              {!lastNameIsValid && <p role="alert">{lastNameResult.error}</p>}
+              {!lastNameIsValid && <FieldError id="last_name-error">{lastNameResult.error}</FieldError>}
             </div>
 
             <div>
@@ -412,12 +443,13 @@ function UserAccounts() {
                     handleChange('phone', digits.slice(0, 10))
                   }}
                   aria-invalid={!phoneIsValid}
+                  aria-describedby={phoneIsValid ? undefined : 'phone-error'}
                   disabled={saving}
                   required
                 />
               </div>
               {!phoneIsValid && (
-                <p role="alert">Enter 10 digits after +63, starting with 9.</p>
+                <FieldError id="phone-error">Enter 10 digits after +63, starting with 9.</FieldError>
               )}
             </div>
 
@@ -437,7 +469,7 @@ function UserAccounts() {
                     Save changes to open Address Logbook
                   </span>
                 ) : (
-                  <Link className="address-logbook-link" to="/account/address-logbook">
+                  <Link className="btn-text" to="/account/address-logbook">
                     Manage Addresses
                   </Link>
                 )}
@@ -445,11 +477,11 @@ function UserAccounts() {
             </div>
           </form>
           {/* Profile Edit Actions */}
-          <div className="profile-edit-actions" aria-label="Profile edit actions">
-            <div className="profile-edit-actions-content">
+          <div className="stack mt-4" aria-label="Profile edit actions">
+            <div className="actions justify-end">
               <button
                 type="button"
-                className="discard-button"
+                className="btn btn-secondary"
                 onClick={handleCancel}
                 disabled={saving}
               >
@@ -457,6 +489,7 @@ function UserAccounts() {
               </button>
               <button
                 type="button"
+                className="btn"
                 disabled={
                   !hasChanges ||
                   !firstNameIsValid ||
@@ -472,14 +505,14 @@ function UserAccounts() {
               </button>
             </div>
             {(message || cooldownSeconds > 0) && (
-              <div className="profile-save-status">
+              <div className="actions justify-end">
                 {message && (
-                  <p className="profile-save-notice profile-save-success" role="status">
+                  <p role="status">
                     {message}
                   </p>
                 )}
                 {cooldownSeconds > 0 && (
-                  <p className="profile-save-cooldown">
+                  <p>
                     You can save again in {cooldownSeconds} seconds.
                   </p>
                 )}

@@ -5,6 +5,7 @@ import {
   validateNewPassword,
   validatePasswordConfirmation,
 } from '../../lib/validation/password'
+import { ErrorCard, FieldError, Skeleton } from '../../components/Feedback'
 
 export default function ChangePassword() {
   const [checkingAccount, setCheckingAccount] = useState(true)
@@ -128,21 +129,23 @@ export default function ChangePassword() {
 
   if (checkingAccount) {
     return (
-      <section aria-busy="true">
+      <section className="page page-narrow password-page stack" aria-busy="true">
         <h1>Change Password</h1>
-        <p role="status">Checking your account...</p>
+        <Skeleton label="Checking your account..." />
       </section>
     )
   }
 
   if (accessError) {
     return (
-      <section>
+      <section className="page page-narrow password-page stack">
         <h1>Change Password</h1>
-        <p role="alert">{accessError}</p>
-        <Link className="settings-action" to="/settings">
-          Back to Settings
-        </Link>
+        <ErrorCard message={accessError} />
+        <div className="settings-list">
+          <Link className="settings-action" to="/settings">
+            Back to Settings
+          </Link>
+        </div>
       </section>
     )
   }
@@ -152,14 +155,16 @@ export default function ChangePassword() {
   }
 
   return (
-    <section>
-      <h1>Change Password</h1>
-      <p>Confirm your current password, then choose a new one.</p>
+    <section className="page page-narrow password-page stack">
+      <div>
+        <h1>Change Password</h1>
+        <p>Confirm your current password, then choose a new one.</p>
+      </div>
 
-      {error && <p role="alert">{error}</p>}
-      {message && <p role="status">{message}</p>}
+      {error && <ErrorCard message={error} />}
+      {message && <div className="notice"><p role="status">{message}</p></div>}
 
-      <form aria-label="Change password" onSubmit={handleSubmit} noValidate>
+      <form className="form-card" aria-label="Change password" onSubmit={handleSubmit} noValidate>
         <div>
           <label htmlFor="current-password">Current password</label>
           <input
@@ -180,9 +185,9 @@ export default function ChangePassword() {
             required
           />
           {submitted && currentPasswordError && (
-            <p id="current-password-error" role="alert">
+            <FieldError id="current-password-error">
               {currentPasswordError}
-            </p>
+            </FieldError>
           )}
         </div>
 
@@ -202,9 +207,9 @@ export default function ChangePassword() {
             required
           />
           {submitted && passwordError && (
-            <p id="new-password-error" role="alert">
+            <FieldError id="new-password-error">
               {passwordError}
-            </p>
+            </FieldError>
           )}
         </div>
 
@@ -228,22 +233,22 @@ export default function ChangePassword() {
             required
           />
           {submitted && confirmationError && (
-            <p id="confirm-password-error" role="alert">
+            <FieldError id="confirm-password-error">
               {confirmationError}
-            </p>
+            </FieldError>
           )}
         </div>
 
-        <button type="submit" disabled={saving}>
+        <button className="btn btn-block" type="submit" disabled={saving}>
           {saving ? 'Updating password...' : 'Update password'}
         </button>
       </form>
 
-      <p>
+      <div className="settings-list">
         <Link className="settings-action" to="/settings">
           Back to Settings
         </Link>
-      </p>
+      </div>
     </section>
   )
 }

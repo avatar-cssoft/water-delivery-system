@@ -30,7 +30,7 @@ export default function RiderTracking({ id, status, onStatus, cancelButton }: {
         request.current = null
         if (!current) return
         if (error?.code === '42501') setSharing(false)
-        setMessage(error ? 'Location update failed. Check your connection and current assignment.' : 'Live location shared.')
+        setMessage(error ? 'Location update failed. Check your connection and current assignment.' : 'Sharing your location for this delivery.')
       })
     }, () => {
       if (!current) return
@@ -69,7 +69,7 @@ export default function RiderTracking({ id, status, onStatus, cancelButton }: {
       {cancelButton}
     </>}
     {active && <>
-      <button type="button" disabled={busy} onClick={() => {
+      <button className="btn btn-secondary" type="button" disabled={busy} onClick={() => {
         if (sharing) void stopSharing()
         else if (navigator.geolocation) { setSharing(true); setMessage('Waiting for device location…') }
         else setMessage('Device location is unavailable.')

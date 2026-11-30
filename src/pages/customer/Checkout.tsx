@@ -1,11 +1,14 @@
 
-import { useEffect, useState } from 'react'
-import { Link, useNavigate, useOutletContext } from 'react-router-dom'
+import { useEffect, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
-import { getCart, clearCart } from '../../lib/cart'
+import { getCart, clearCart, type CartItem } from '../../lib/cart'
 import { formatPrice } from '../../lib/api/products'
+import { customerLoginPath } from '../../lib/navigation'
 
 import DropoffPicker from '../../components/DropoffPicker'
+import Stamp from '../../components/Stamp'
+import { EmptyState, ErrorCard, FieldError, Skeleton } from '../../components/Feedback'
 import { deliveryPoint, type Point } from '../../lib/deliveryMap'
 
 type Address = {
@@ -27,32 +30,53 @@ type Address = {
   created_at: string
 }
 
+function checkoutRequestStorageKey(userId: string): string {
+  return `water_delivery_checkout_${userId}`
+}
+
+function cartFingerprint(cart: CartItem[]): string {
+  return JSON.stringify(cart
+    .map(({ product, quantity }) => [product.id, quantity, product.price])
+    .sort(([a], [b]) => a - b))
+}
+
+function checkoutRequestId(userId: string, fingerprint: string): string {
+  const storageKey = checkoutRequestStorageKey(userId)
+  const stored = window.localStorage.getItem(storageKey)
+  if (stored) {
+    try {
+      const previous = JSON.parse(stored)
+      if (previous.fingerprint === fingerprint && typeof previous.id === 'string') return previous.id
+    } catch {
+      // An unreadable entry can be replaced before sending a request.
+    }
+  }
+  const id = window.crypto.randomUUID()
+  window.localStorage.setItem(storageKey, JSON.stringify({ fingerprint, id }))
+  return id
+}
+
 export default function Checkout() {
-  const navigate = useNavigate()
+  const [authState, setAuthState] = useState<null | 'guest' | 'error' | { userId: string }>(null)
+  const [authAttempt, setAuthAttempt] = useState(0)
+  const [addressProblem, setAddressProblem] = useState('')
+  const [pointNeedsReview, setPointNeedsReview] = useState(false)
+  const deliveryEdited = useRef(false)
+  const submitting = useRef(false)
 
-  const outletContext = useOutletContext<
-    { setCheckoutComplete: (complete: boolean) => void } | undefined
-  >()
-
-  const setCheckoutComplete = outletContext?.setCheckoutComplete
+  const confirmationHeading = useRef<HTMLHeadingElement>(null)
 
   const [addresses, setAddresses] = useState<Address[]>([])
   const [selectedAddressId, setSelectedAddressId] = useState('')
   const [address, setAddress] = useState('')
-  const [recipientName, setRecipientName] = useState('')
-  const [addressLoading, setAddressLoading] = useState(true)
+  // The account holder's name, used as the recipient when no saved address is chosen.
+  const [profileName, setProfileName] = useState('')
   const [point, setPoint] = useState<Point | null>(null)
   const [instructions, setInstructions] = useState('')
-  const [placedOrderId, setPlacedOrderId] = useState<number | null>(null)
+  const [placedOrder, setPlacedOrder] = useState<{ id: number; reference: string } | null>(null)
+  const [loadingAddresses, setLoadingAddresses] = useState(true)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
-
-  const [pendingOrderReference, setPendingOrderReference] =
-    useState<string | null>(null)
-
-  const [showOrderPlaced, setShowOrderPlaced] = useState(false)
-  const [orderReference, setOrderReference] = useState<string | null>(null)
-  const [millisecondsLeft, setMillisecondsLeft] = useState(5000)
 
   const [copyState, setCopyState] =
     useState<'idle' | 'copied' | 'error'>('idle')
@@ -77,7 +101,7 @@ export default function Checkout() {
       .join(', ')
   }
 
-  // Load the default saved address, falling back to the legacy profile address.
+  // Load saved addresses and profile address.
   useEffect(() => {
     let cancelled = false
 
@@ -88,17 +112,18 @@ export default function Checkout() {
           error: userError
         } = await supabase.auth.getUser()
 
-        if (userError) {
-          throw new Error(
-            `Could not load your saved delivery address: ${userError.message}`,
-          )
-        }
-
-        if (!user) {
-          navigate('/login')
+        if (cancelled) return
+        if (userError && userError.name !== 'AuthSessionMissingError' && userError.code !== 'session_not_found') {
+          setAuthState('error')
           return
         }
+        if (!user) {
+          setAuthState('guest')
+          return
+        }
+        setAuthState({ userId: user.id })
 
+        // Load addresses from the addresses table.
         const { data, error: addressError } = await supabase
           .from('addresses')
           .select('*')
@@ -107,12 +132,10 @@ export default function Checkout() {
         if (cancelled) return
 
         if (addressError) {
-          throw new Error(
-            `Could not load your saved delivery address: ${addressError.message}`,
-          )
+          throw addressError
         }
 
-        const savedAddresses = ((data ?? []) as Address[]).sort(
+        const savedAddresses = ((data || []) as Address[]).sort(
           (a, b) => {
             if (a.is_default !== b.is_default) {
               return Number(b.is_default) - Number(a.is_default)
@@ -124,20 +147,24 @@ export default function Checkout() {
             )
           }
         )
+
         setAddresses(savedAddresses)
 
+        // Prefer the default saved address.
         const defaultAddress =
           savedAddresses.find(item => item.is_default) ||
           savedAddresses[0]
 
-        if (defaultAddress) {
+        if (defaultAddress && !deliveryEdited.current) {
           setSelectedAddressId(defaultAddress.id)
-          setRecipientName(defaultAddress.recipient_name)
           setPoint(deliveryPoint(defaultAddress))
           setInstructions(defaultAddress.delivery_instructions ?? '')
-          setAddress(formatAddress(defaultAddress))
-        } else {
-          const { data: profile, error: profileError } = await supabase
+          setAddress(current =>
+            current || formatAddress(defaultAddress)
+          )
+        } else if (!defaultAddress) {
+          // No saved addresses: use the old profile address as fallback.
+          const { data: profile } = await supabase
             .from('profiles')
             .select('address, first_name, last_name')
             .eq('id', user.id)
@@ -145,47 +172,26 @@ export default function Checkout() {
 
           if (cancelled) return
 
-          if (profileError) {
-            throw new Error(
-              `Could not load your saved delivery address: ${profileError.message}`,
-            )
-          }
-
           const profileData = profile as {
             address: string | null
-            first_name: string | null
-            last_name: string | null
+            first_name?: string | null
+            last_name?: string | null
           } | null
           const savedProfileAddress = profileData?.address
-          setRecipientName(
-            [profileData?.first_name, profileData?.last_name]
-              .filter(Boolean)
-              .join(' '),
-          )
+          setProfileName([profileData?.first_name, profileData?.last_name].filter(Boolean).join(' '))
 
-          if (!savedProfileAddress?.trim()) {
-            setError(
-              'No saved delivery address was found. Add one to your account before placing an order.',
-            )
-            return
+          if (savedProfileAddress && !deliveryEdited.current) {
+            setAddress(current => current || savedProfileAddress)
           }
-
-          setAddress(savedProfileAddress)
         }
-      } catch (err) {
-        console.error('Could not load saved delivery address:', err)
+      } catch {
         if (!cancelled) {
-          const detail =
-            err instanceof Error ? err.message : 'an unexpected error occurred'
-          setError(
-            detail.startsWith('Could not load your saved delivery address:')
-              ? detail
-              : `Could not load your saved delivery address: ${detail}`,
-          )
+          setAuthState(current => current ?? 'error')
+          setAddressProblem('We couldn’t load your saved addresses. You can enter your delivery address below.')
         }
       } finally {
         if (!cancelled) {
-          setAddressLoading(false)
+          setLoadingAddresses(false)
         }
       }
     }
@@ -195,63 +201,11 @@ export default function Checkout() {
     return () => {
       cancelled = true
     }
-  }, [navigate])
+  }, [authAttempt])
 
-  function handleAddressSelection(id: string) {
-    const selectedAddress = addresses.find(item => item.id === id)
-
-    if (!selectedAddress) {
-      setError('The selected saved address could not be found.')
-      return
-    }
-
-    setSelectedAddressId(id)
-    setRecipientName(selectedAddress.recipient_name)
-    setError('')
-    setPoint(deliveryPoint(selectedAddress))
-    setInstructions(selectedAddress.delivery_instructions ?? '')
-    setAddress(formatAddress(selectedAddress))
-  }
-
-  // Reset checkout state when leaving.
   useEffect(() => {
-    return () => setCheckoutComplete?.(false)
-  }, [setCheckoutComplete])
-
-  // Show order placed confirmation.
-  useEffect(() => {
-    if (!showOrderPlaced || !pendingOrderReference) return
-
-    const revealReference = window.setTimeout(() => {
-      setShowOrderPlaced(false)
-      setOrderReference(pendingOrderReference)
-    }, 1500)
-
-    return () => window.clearTimeout(revealReference)
-  }, [pendingOrderReference, showOrderPlaced])
-
-  // Five-second redirect countdown.
-  useEffect(() => {
-    if (!orderReference) return
-
-    const startedAt = Date.now()
-
-    const countdown = window.setInterval(() => {
-      setMillisecondsLeft(
-        Math.max(0, 5000 - (Date.now() - startedAt))
-      )
-    }, 50)
-
-    const redirect = window.setTimeout(
-      () => navigate('/customerHome'),
-      5000
-    )
-
-    return () => {
-      window.clearInterval(countdown)
-      window.clearTimeout(redirect)
-    }
-  }, [navigate, orderReference])
+    if (placedOrder) confirmationHeading.current?.focus()
+  }, [placedOrder])
 
   // Reset copy button.
   useEffect(() => {
@@ -264,104 +218,79 @@ export default function Checkout() {
     return () => window.clearTimeout(reset)
   }, [copyState])
 
+  // Select a saved address.
+  function handleAddressSelection(id: string) {
+    deliveryEdited.current = true
+    setSelectedAddressId(id)
+    setAddressProblem('')
+    setPointNeedsReview(false)
+
+    const selectedAddress = addresses.find(item => item.id === id)
+    setPoint(deliveryPoint(selectedAddress))
+
+    if (selectedAddress) {
+      setInstructions(selectedAddress.delivery_instructions ?? '')
+      setAddress(formatAddress(selectedAddress))
+    }
+  }
+
   async function placeOrder() {
-    if (cart.length === 0) {
-      setError('Your cart is empty.')
+    if (typeof authState !== 'object' || authState === null || submitting.current || cart.length === 0) return
+    if (!address.trim() || pointNeedsReview) {
+      setAddressProblem(pointNeedsReview
+        ? 'Confirm the pin for this address or remove it before placing your order.'
+        : 'Enter a delivery address.')
       return
     }
 
-    if (!address.trim()) {
-      setError('Please enter your delivery address.')
-      return
-    }
-
+    submitting.current = true
     setLoading(true)
     setError('')
-
     try {
-      const {
-        data: { user },
-        error: userError
-      } = await supabase.auth.getUser()
+      const fingerprint = cartFingerprint(cart)
+      const requestId = checkoutRequestId(authState.userId, fingerprint)
+      const { data: order, error: orderError } = await supabase.rpc('place_customer_order', {
+        request_id: requestId,
+        address: address.trim(),
+        latitude: point?.latitude ?? null,
+        longitude: point?.longitude ?? null,
+        instructions: instructions.trim() || null,
+        recipient: (addresses.find(item => item.id === selectedAddressId)?.recipient_name ?? profileName).trim() || null,
+        items: cart.map(({ product, quantity }) => ({
+          product_id: product.id, quantity, price: product.price,
+        })),
+      })
 
-      if (userError) throw userError
-
-      if (!user) {
-        throw new Error('Please log in before placing your order.')
+      if (orderError?.message === 'CHECKOUT_LOGIN' || ['PGRST301', 'PGRST303'].includes(orderError?.code ?? '')) {
+        setAuthState('guest')
+        return
+      }
+      if (orderError?.message === 'CHECKOUT_STOCK' || orderError?.message === 'CHECKOUT_PRICE') {
+        setError('Availability or pricing changed. Review your cart and adjust your order before trying again.')
+        return
+      }
+      if (orderError || !order?.order_reference) {
+        setError('We couldn’t confirm your order. Try placing it again to check whether it went through.')
+        return
       }
 
-      // Create order.
-      const { data: order, error: orderError } = await supabase
-        .from('orders')
-        .insert({
-          user_id: user.id,
-          recipient_name: recipientName.trim() || null,
-          delivery_address: address.trim(),
-          ...(point ? { delivery_latitude: point.latitude, delivery_longitude: point.longitude } : {}),
-          ...(instructions.trim() ? { delivery_instructions: instructions.trim() } : {}),
-          total_amount: total,
-          status: 'pending'
-        })
-        .select('id, order_reference')
-        .single()
-
-      if (orderError) throw orderError
-
-      if (!order) {
-        throw new Error('Unable to create your order.')
+      if (cartFingerprint(getCart()) === fingerprint) {
+        clearCart()
+        window.localStorage.removeItem(checkoutRequestStorageKey(authState.userId))
       }
-
-      if (!order.order_reference) {
-        throw new Error(
-          `Order #${order.id} was created, but its reference number was not generated. Configure a database default or trigger for order_reference.`
-        )
-      }
-
-      // Insert order items.
-      const orderItems = cart.map(item => ({
-        order_id: order.id,
-        product_id: item.product.id,
-        quantity: item.quantity,
-        price: item.product.price
-      }))
-
-      const { error: itemsError } = await supabase
-        .from('order_items')
-        .insert(orderItems)
-
-      if (itemsError) {
-        throw new Error(
-          `Order #${order.id} was created, but its items could not be saved. ${itemsError.message}`
-        )
-      }
-
-      // Clear cart after successful order.
-      clearCart()
-
-      setCheckoutComplete?.(true)
-      setPlacedOrderId(order.id)
-      setPendingOrderReference(order.order_reference)
-      setShowOrderPlaced(true)
-    } catch (err: unknown) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : 'Unable to place your order.'
-      )
+      setPlacedOrder({ id: order.id, reference: order.order_reference })
+    } catch {
+      setError('We couldn’t confirm your order. Try placing it again to check whether it went through.')
     } finally {
+      submitting.current = false
       setLoading(false)
     }
   }
 
   // Copy order reference.
-  async function copyReference() {
-    if (!orderReference) {
-      setCopyState('error')
-      return
-    }
-
+  async function copyReference(reference: string) {
     try {
-      await navigator.clipboard.writeText(orderReference)
+      await navigator.clipboard.writeText(reference)
       setCopyState('copied')
     } catch {
       setCopyState('error')
@@ -375,233 +304,202 @@ export default function Checkout() {
         ? 'Unable to copy the reference number. Please copy it manually.'
         : ''
 
-  // Order placed screen.
-  if (showOrderPlaced) {
+  if (placedOrder) {
     return (
-      <main
-        className="checkout-confirmation checkout-order-placed"
-        role="status"
-      >
-        <div className="checkout-success-icon" aria-hidden="true">
-          <svg viewBox="0 0 48 48">
-            <path d="M12 25l8 8 17-18" />
-          </svg>
-        </div>
-
-        <h1>Order placed</h1>
-      </main>
-    )
-  }
-
-  // Order reference screen.
-  if (orderReference) {
-    return (
-      <main className="checkout-confirmation">
-        <h1>Order Reference Number</h1>
-        {placedOrderId !== null && <Link to={`/orders/${placedOrderId}/track`}>Track this order</Link>}
-
-        <div className="checkout-reference-row">
-          <input
-            className="profile-readonly-address checkout-reference-value"
-            type="text"
-            value={orderReference}
-            readOnly
-            aria-readonly="true"
-            aria-label="Order reference number"
-          />
-
-          <button
-            className={`checkout-reference-copy${copyState === 'copied' ? ' is-copied' : ''}`}
-            type="button"
-            onClick={copyReference}
-            disabled={copyState === 'copied'}
-            aria-label={
-              copyState === 'copied'
-                ? 'Copied'
-                : 'Copy order reference'
-            }
+      <main className="page page-narrow checkout">
+        <div className="card confirmation">
+          <Stamp state="active" size={112} land />
+          <h1 ref={confirmationHeading} tabIndex={-1}>Order placed</h1>
+          <label htmlFor="placed-order-reference">Order reference number</label>
+          <div className="checkout-reference-row">
+            <input
+              id="placed-order-reference"
+              type="text"
+              value={placedOrder.reference}
+              readOnly
+            />
+            <button
+              className="btn btn-secondary"
+              type="button"
+              onClick={() => void copyReference(placedOrder.reference)}
+              disabled={copyState === 'copied'}
+              aria-label={copyState === 'copied' ? 'Copied' : 'Copy order reference'}
+            >
+              {copyState === 'copied' ? 'Copied' : 'Copy'}
+            </button>
+          </div>
+          <p
+            className={copyState === 'error' ? 'checkout-copy-error' : 'sr-only'}
+            role="status"
           >
-            {copyState === 'copied' ? (
-              <svg
-                className="checkout-copy-check"
-                viewBox="0 0 24 24"
-                aria-hidden="true"
-              >
-                <path d="m5 12 4 4L19 6" />
-              </svg>
-            ) : (
-              'Copy'
-            )}
-          </button>
+            {copyMessage}
+          </p>
+          <div className="actions">
+            <Link className="btn" to={`/orders/${placedOrder.id}/track`}>Track this order</Link>
+            <Link className="btn btn-secondary" to="/stations">Back to stations</Link>
+          </div>
         </div>
-
-        <p
-          className={
-            copyState === 'error'
-              ? 'checkout-copy-error'
-              : 'checkout-copy-status'
-          }
-          role="status"
-          aria-live="polite"
-        >
-          {copyMessage}
-        </p>
-
-        <p>
-          Redirecting you to customer home in{' '}
-          {Math.ceil(millisecondsLeft / 1000)} seconds.
-        </p>
-
-        <div
-          className="checkout-progress"
-          aria-label="Time until redirect"
-          role="progressbar"
-          aria-valuemin={0}
-          aria-valuemax={5000}
-          aria-valuenow={millisecondsLeft}
-        >
-          <span
-            style={{
-              width: `${(millisecondsLeft / 5000) * 100}%`
-            }}
-          />
-        </div>
-
-        <button
-          className="checkout-keep-looking"
-          type="button"
-          onClick={() => navigate('/catalog')}
-        >
-          Keep Looking
-        </button>
       </main>
     )
   }
 
-  // Checkout screen.
   return (
-    <main>
-      <h1>Checkout</h1>
-
-      <button
-        type="button"
-        onClick={() => navigate('/cart')}
-      >
-        Back to Cart
-      </button>
+    <main className="page page-column checkout">
+      <header className="page-heading">
+        <h1>Checkout</h1>
+        <Link className="btn-text" to="/cart">Back to cart</Link>
+      </header>
 
       {cart.length === 0 ? (
-        <p>Your cart is empty. Please add products first.</p>
+        <EmptyState message="Your cart is empty">
+          <Link className="btn" to="/stations">Browse stations</Link>
+        </EmptyState>
+      ) : authState === null ? (
+        <Skeleton label="Checking your account…" />
+      ) : authState === 'guest' ? (
+        <EmptyState message="Log in to enter your delivery details and place your order. Your cart is saved.">
+          <Link className="btn" to={customerLoginPath('/checkout')}>Log in to check out</Link>
+        </EmptyState>
+      ) : authState === 'error' ? (
+        <ErrorCard
+          message="We couldn’t check your account. Check your connection and try again."
+          onRetry={() => {
+            setAuthState(null)
+            setLoadingAddresses(true)
+            setAuthAttempt(attempt => attempt + 1)
+          }}
+        />
       ) : (
-        <>
-          <h2 className="checkout-order-summary-title">Order Summary</h2>
+        <form className="stack" onSubmit={event => {
+          event.preventDefault()
+          void placeOrder()
+        }}>
+          <section className="card" aria-labelledby="checkout-address-heading">
+            <div className="card-section">
+              <h2 id="checkout-address-heading" className="section-heading">
+                <span className="section-number" aria-hidden="true">1</span>
+                Delivery address
+              </h2>
 
-          {cart.map(item => (
-            <div className="checkout-summary-item" key={item.product.id}>
-              <p>
-                {item.product.name} × {item.quantity}
-              </p>
+              {addresses.length > 0 && (
+                <fieldset>
+                  <legend>Choose a saved address</legend>
+                  <div className="choice-list">
+                    {addresses.map(savedAddress => (
+                      <label key={savedAddress.id} className="choice-card">
+                        <input
+                          type="radio"
+                          name="saved-address"
+                          value={savedAddress.id}
+                          checked={selectedAddressId === savedAddress.id}
+                          onChange={() => handleAddressSelection(savedAddress.id)}
+                        />
+                        <span>
+                          <strong>
+                            {savedAddress.label || 'Saved address'}
+                            {savedAddress.is_default ? ' (Default)' : ''}
+                          </strong>
+                          <small>{savedAddress.recipient_name}</small>
+                          <small>{formatAddress(savedAddress)}</small>
+                        </span>
+                      </label>
+                    ))}
+                    <label className="choice-card">
+                      <input
+                        type="radio"
+                        name="saved-address"
+                        value=""
+                        checked={selectedAddressId === ''}
+                        onChange={() => handleAddressSelection('')}
+                      />
+                      <span><strong>Enter an address</strong></span>
+                    </label>
+                  </div>
+                </fieldset>
+              )}
 
-              <p>
-                {formatPrice(item.product.price * item.quantity)}
-              </p>
-            </div>
-          ))}
+              {loadingAddresses && <Skeleton label="Loading saved addresses..." rows={1} />}
 
-          <h3 className="checkout-summary-total">Total: {formatPrice(total)}</h3>
-
-          <section className="checkout-delivery-section">
-            <div className="checkout-delivery-header">
-              <h2>Delivery Address</h2>
-              <button
-                className="checkout-manage-addresses"
-                type="button"
-                onClick={() => navigate('/account/address-logbook')}
-              >
-                Manage Saved Addresses
-              </button>
-            </div>
-
-            {addresses.length > 0 && (
-              <div className="checkout-saved-address">
-                <label htmlFor="saved-address">Choose a saved address</label>
-                <select
-                  id="saved-address"
-                  value={selectedAddressId}
-                  onChange={event =>
-                    handleAddressSelection(event.target.value)
-                  }
-                  disabled={addressLoading || loading}
-                >
-                  {addresses.map(savedAddress => (
-                    <option key={savedAddress.id} value={savedAddress.id}>
-                      {savedAddress.label || 'Other'}
-                      {savedAddress.is_default ? ' (Default)' : ''}
-                    </option>
-                  ))}
-                </select>
+              <div className="field">
+                <label htmlFor="delivery-address">Delivery Address</label>
+                <textarea
+                  id="delivery-address"
+                  value={address}
+                  onChange={event => {
+                    deliveryEdited.current = true
+                    setAddress(event.target.value)
+                    setSelectedAddressId('')
+                    setAddressProblem('')
+                    setPointNeedsReview(point !== null)
+                  }}
+                  placeholder="House number, street, barangay, city"
+                  required
+                  aria-describedby={addressProblem ? 'checkout-address-problem' : undefined}
+                  rows={3}
+                />
+                {addressProblem && <FieldError id="checkout-address-problem">{addressProblem}</FieldError>}
               </div>
-            )}
-
-            {addressLoading && <p>Loading saved addresses...</p>}
-
-            <div className="checkout-selected-address">
-              <label htmlFor="delivery-address">Selected delivery address</label>
-              <input
-                className="checkout-delivery-address"
-                id="delivery-address"
-                type="text"
-                value={address}
-                readOnly
-                aria-readonly="true"
-                aria-label="Delivery Address"
-                placeholder="Loading saved delivery address..."
-                required
-              />
+              <div className="field">
+                <label htmlFor="checkout-delivery-instructions">Delivery instructions (optional)</label>
+                <input
+                  id="checkout-delivery-instructions"
+                  value={instructions}
+                  maxLength={500}
+                  onChange={event => {
+                    deliveryEdited.current = true
+                    setInstructions(event.target.value)
+                  }}
+                />
+              </div>
+              {pointNeedsReview && <div className="notice notice-attention"><p>Check that the drop-off pin still matches your edited address.</p></div>}
+              <DropoffPicker key={selectedAddressId} point={point} onChange={value => {
+                deliveryEdited.current = true
+                setPoint(value)
+                setPointNeedsReview(false)
+                setAddressProblem('')
+              }} />
+              <Link className="btn-text justify-self-start" to="/account/address-logbook">Manage saved addresses</Link>
             </div>
-
-            <div className="checkout-delivery-instructions">
-              <label htmlFor="checkout-delivery-instructions">
-                Delivery instructions (optional)
-              </label>
-              <input
-                id="checkout-delivery-instructions"
-                value={instructions}
-                maxLength={500}
-                onChange={event => setInstructions(event.target.value)}
-              />
-            </div>
-
-            <fieldset>
-              <legend>Requested delivery window</legend>
-              <p>
-                <strong>WIP</strong> — delivery scheduling will be available
-                soon.
-              </p>
-            </fieldset>
-
-            <DropoffPicker key={address} point={point} onChange={setPoint} />
-
-            {error && <p role="alert">{error}</p>}
-
-            <button
-              type="button"
-              onClick={placeOrder}
-              disabled={
-                loading ||
-                addressLoading ||
-                !address.trim() ||
-                cart.length === 0
-              }
-            >
-              {loading
-                ? 'Placing Order...'
-                : addressLoading
-                  ? 'Loading Address...'
-                  : 'Place Order'}
-            </button>
           </section>
-        </>
+
+          <section className="card" aria-labelledby="checkout-summary">
+            <div className="card-section">
+              <h2 id="checkout-summary" className="section-heading">
+                <span className="section-number" aria-hidden="true">2</span>
+                Order summary
+              </h2>
+              <dl className="totals">
+                {cart.map(item => (
+                  <div key={item.product.id}>
+                    <dt>{item.product.name} × {item.quantity}</dt>
+                    <dd>{formatPrice(item.product.price * item.quantity)}</dd>
+                  </div>
+                ))}
+                <div className="grand-total">
+                  <dt>Total</dt>
+                  <dd>{formatPrice(total)}</dd>
+                </div>
+              </dl>
+            </div>
+          </section>
+
+          <section className="card" aria-labelledby="checkout-place">
+            <div className="card-section">
+              <h2 id="checkout-place" className="section-heading">
+                <span className="section-number" aria-hidden="true">3</span>
+                Place order
+              </h2>
+              <p>Check your address and items, then place your order.</p>
+            </div>
+          </section>
+
+          <div className="sticky-bar stack">
+            {error && <ErrorCard message={error} />}
+            <button type="submit" className="btn btn-block checkout-submit" disabled={loading}>
+              {loading ? 'Placing Order...' : `Place order · ${formatPrice(total)}`}
+            </button>
+          </div>
+        </form>
       )}
     </main>
   )

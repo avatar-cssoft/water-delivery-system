@@ -5,6 +5,8 @@ import Layout from './components/Layout'
 import { useNavRole } from './components/useNavRole'
 import { AccessibilityPreferencesProvider } from './components/AccessibilityPreferences'
 import Home from './pages/Home'
+import Landing from './pages/Landing'
+import { Skeleton } from './components/Feedback'
 import NotFound from './pages/NotFound'
 import Login from './pages/auth/Login'
 import Register from './pages/auth/Register'
@@ -27,13 +29,11 @@ import EmployeeHome from './pages/employees/Employee'
 import Orders from './pages/employees/Orders'
 
 // Customer imports
-import CustomerHome from './pages/customer/CustomerHome'
 import OrderTracking from './pages/customer/OrderTracking'
 import Catalog from './pages/customer/Catalog'
 import Cart from './pages/customer/Cart'
 import Checkout from './pages/customer/Checkout'
 import DriverDashboard from './pages/driver/DriverDashboard'
-import DriverProfile from './pages/driver/DriverProfile'
 
 function EmployeeDashboardRoute() {
   const { role, department } = useNavRole()
@@ -65,48 +65,44 @@ function DriverDashboardRoute({ children }: { children?: ReactNode }) {
       ? '/login'
       : role === 'employee'
         ? '/employee'
-        : role === 'customer'
-          ? '/customerHome'
-          : '/'
+        : '/'
 
   return <Navigate to={redirectPath} replace />
 }
 
-function AuthenticatedRoute({ children }: { children: ReactNode }) {
+// Visitors get the landing page at /. Signed-in people get the station browser,
+// which everyone can also open at /stations.
+function HomeRoute() {
   const { role } = useNavRole()
 
   if (role === 'checking') {
-    return <p>Checking your account...</p>
+    return <main className="page"><Skeleton label="Loading…" rows={3} /></main>
   }
 
-  if (role === 'guest') {
-    return <Navigate to="/login" replace />
-  }
-
-  return <>{children}</>
+  return role === 'guest' ? <Landing /> : <Home />
 }
 
-function CustomerOnlyRoute({ children }: { children: ReactNode }) {
+// The shop is for customers and for guests, who can fill a cart and are asked to
+// log in at checkout. Staff and admins are sent to their own dashboards.
+function ShopperRoute({ children }: { children: ReactNode }) {
   const { role, department } = useNavRole()
 
   if (role === 'checking') {
-    return <p>Checking your account...</p>
+    return <main className="page"><Skeleton label="Checking your account…" rows={2} /></main>
   }
 
-  if (role === 'customer') {
+  if (role === 'guest' || role === 'customer') {
     return <>{children}</>
   }
 
   const redirectPath =
-    role === 'guest'
-      ? '/login'
-      : role === 'admin'
-        ? '/admin'
-        : role === 'employee'
-          ? department === 'Delivery'
-            ? '/driver'
-            : '/employee'
-          : '/'
+    role === 'admin'
+      ? '/admin'
+      : role === 'employee'
+        ? department === 'Delivery'
+          ? '/driver'
+          : '/employee'
+        : '/'
 
   return <Navigate to={redirectPath} replace />
 }
@@ -118,7 +114,8 @@ export default function App() {
         <Routes>
           <Route element={<Layout />}>
             {/* Home and authentication */}
-            <Route index element={<Home />} />
+            <Route index element={<HomeRoute />} />
+            <Route path="stations" element={<Home />} />
             <Route path="login" element={<Login />} />
             <Route path="register" element={<Register />} />
 
@@ -131,47 +128,12 @@ export default function App() {
             <Route path="accessibility" element={<Accessibility />} />
 
             {/* Customer routes */}
-            <Route path="customerHome" element={<CustomerHome />} />
-            <Route
-              path="catalog"
-              element={
-                <CustomerOnlyRoute>
-                  <Catalog />
-                </CustomerOnlyRoute>
-              }
-            />
-            <Route
-              path="cart"
-              element={
-                <CustomerOnlyRoute>
-                  <Cart />
-                </CustomerOnlyRoute>
-              }
-            />
-            <Route
-              path="checkout"
-              element={
-                <AuthenticatedRoute>
-                  <Checkout />
-                </AuthenticatedRoute>
-              }
-            />
-            <Route
-              path="orders"
-              element={
-                <CustomerOnlyRoute>
-                  <OrderTracking key="list" />
-                </CustomerOnlyRoute>
-              }
-            />
-            <Route
-              path="orders/:orderId/track"
-              element={
-                <CustomerOnlyRoute>
-                  <OrderTracking key="detail" />
-                </CustomerOnlyRoute>
-              }
-            />
+            <Route path="customerHome" element={<Navigate to="/" replace />} />
+            <Route path="catalog" element={<ShopperRoute><Catalog /></ShopperRoute>} />
+            <Route path="cart" element={<ShopperRoute><Cart /></ShopperRoute>} />
+            <Route path="checkout" element={<ShopperRoute><Checkout /></ShopperRoute>} />
+            <Route path="orders" element={<ShopperRoute><OrderTracking key="list" /></ShopperRoute>} />
+            <Route path="orders/:orderId/track" element={<ShopperRoute><OrderTracking key="detail" /></ShopperRoute>} />
 
             {/* Employee routes */}
             <Route path="employee" element={<EmployeeDashboardRoute />} />
@@ -181,7 +143,7 @@ export default function App() {
               path="driver/profile"
               element={
                 <DriverDashboardRoute>
-                  <DriverProfile />
+                  <Navigate to="/account" replace />
                 </DriverDashboardRoute>
               }
             />
@@ -201,7 +163,7 @@ export default function App() {
             />
             <Route
               path="customer"
-              element={<Navigate to="/customerHome" replace />}
+              element={<Navigate to="/" replace />}
             />
             <Route
               path="rider"

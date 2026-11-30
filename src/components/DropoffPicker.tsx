@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import DeliveryMap from './DeliveryMap'
 import type { Point } from '../lib/deliveryMap'
 
@@ -10,6 +10,8 @@ export default function DropoffPicker({ point, onChange }: {
   const [draft, setDraft] = useState<Point | null>(null)
   const [message, setMessage] = useState('')
   const locationRequest = useRef(0)
+  // A stable list, so the preview map isn't re-fitted on every keystroke around it.
+  const preview = useMemo(() => point ? [{ ...point, label: 'Drop-off' }] : [], [point])
 
   function close() {
     locationRequest.current += 1
@@ -33,18 +35,27 @@ export default function DropoffPicker({ point, onChange }: {
   }
 
   return (
-    <div className="delivery-panel">
-      <button type="button" onClick={() => { setDraft(point); setMessage(''); setOpen(true) }}>
+    <div className="delivery-panel dropoff-picker">
+      <button className="btn btn-secondary" type="button" onClick={() => { setDraft(point); setMessage(''); setOpen(true) }}>
         {point ? 'Adjust drop-off pin' : 'Set drop-off pin (optional)'}
       </button>
-      {point && <button type="button" onClick={() => { onChange(null); close() }}>Remove pin</button>}
+      {point && <button className="btn btn-secondary" type="button" onClick={() => { onChange(null); close() }}>Remove pin</button>}
+      {point && !open && (
+        <div className="dropoff-preview">
+          <DeliveryMap label="Drop-off preview" markers={preview} />
+        </div>
+      )}
       {open && <>
         <p>Tap the map to mark the entrance, or use your device location.</p>
         <DeliveryMap label="Choose your drop-off" markers={draft ? [{ ...draft, label: 'Drop-off' }] : []}
-          onPick={value => { locationRequest.current += 1; setMessage(''); setDraft(value) }} />
-        <button type="button" onClick={locate}>Use my location</button>
-        <button type="button" disabled={!draft} onClick={() => { onChange(draft); close() }}>Confirm pin</button>
-        <button type="button" onClick={close}>Cancel pin edit</button>
+          onPick={value => {
+            locationRequest.current += 1
+            setMessage('Pin positioned. Choose Confirm pin to save it.')
+            setDraft(value)
+          }} />
+        <button className="btn btn-secondary" type="button" onClick={locate}>Use my location</button>
+        <button className="btn" type="button" disabled={!draft} onClick={() => { onChange(draft); close() }}>Confirm pin</button>
+        <button className="btn btn-secondary" type="button" onClick={close}>Cancel pin edit</button>
         {message && <p role="status">{message}</p>}
       </>}
     </div>
