@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Product } from '../../lib/api/products'
@@ -161,7 +161,10 @@ describe('Checkout confirmation', () => {
 
     expect(await screen.findByRole('heading', { name: 'Order placed' }))
       .toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: 'Order placed' })).toHaveFocus()
+    // Focus moves to the heading in an effect after it renders.
+    await waitFor(() =>
+      expect(screen.getByRole('heading', { name: 'Order placed' })).toHaveFocus(),
+    )
     expect(screen.queryByLabelText('Delivery Address')).not.toBeInTheDocument()
     expect(screen.getByRole('textbox', { name: 'Order reference number' }))
       .toHaveValue('ORD-123')
