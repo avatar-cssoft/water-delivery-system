@@ -3,6 +3,7 @@ import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
+import { getCurrentAccountState } from '../../lib/api/auth'
 import { appPath, customerLoginDestination, DEFAULT_CUSTOMER_DESTINATION } from '../../lib/navigation'
 import { describeLoginError } from '../../lib/authErrors'
 import { FieldError } from '../../components/Feedback'
@@ -18,83 +19,98 @@ function Login() {
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
 
-  const handleLogin = async (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault()
+  
+const handleLogin = async (e: FormEvent<HTMLFormElement>) => {
+  e.preventDefault()
 
-    setError('')
-    setLoading(true)
+  setError('')
+  setLoading(true)
 
-    try {
-      // Authenticate user
-      const { data, error: loginError } =
-        await supabase.auth.signInWithPassword({
-          email: email.trim(),
-          password,
-        })
+  try {
+    // Authenticate user
+    const { error: loginError } =
+      await supabase.auth.signInWithPassword({
+        email: email.trim(),
+        password,
+      })
 
-      if (loginError) {
-        setError(describeLoginError(loginError))
-        document.getElementById('email')?.focus()
-        return
-      }
-
-      // Retrieve the user's role and department
-      const { data: profile, error: profileError } =
-        await supabase
-          .from('profiles')
-          .select('role, department')
-          .eq('id', data.user.id)
-          .single()
-
-      if (profileError || !profile) {
-        setError('Unable to retrieve your account information.')
-        await supabase.auth.signOut()
-        return
-      }
-
-      // Redirect based on account role
-      if (profile.role === 'admin') {
-        window.location.href = appPath('/admin')
-        return
-      }
-
-      // Separate Management and Delivery employees
-      if (profile.role === 'employee') {
-
-        // Management Department
-        if (profile.department === 'Management') {
-          window.location.href = appPath('/employee')
-          return
-        }
-
-        // Delivery Department (Drivers)
-        if (profile.department === 'Delivery') {
-          window.location.href = appPath('/driver')
-          return
-        }
-
-        // Department not recognized
-        setError('Your employee department is not recognized.')
-        await supabase.auth.signOut()
-        return
-      }
-
-      // Customer account
-      if (profile.role === 'customer' || profile.role === 'user') {
-        window.location.href = appPath(destination)
-        return
-      }
-
-      // Unknown role
-      setError('Your account role is not recognized.')
-      await supabase.auth.signOut()
-
-    } catch {
-      setError('Something went wrong. Please try again.')
-    } finally {
-      setLoading(false)
+    if (loginError) {
+      setError(describeLoginError(loginError))
+      document.getElementById('email')?.focus()
+      return
     }
+
+    // Check the authenticated user's account status
+    const account = await getCurrentAccountState()
+
+    // Authentication session is missing
+    if (account.status === 'guest') {
+      setError('Unable to establish your login session. Please try again.')
+      return
+    }
+
+    // Email verification is required
+    if (account.status === 'unverified') {
+      setError('Please verify your email before logging in.')
+      await supabase.auth.signOut()
+      return
+    }
+
+    // Verified account with an incomplete profile
+    if (account.status === 'incomplete') {
+      const next =
+        destination === DEFAULT_CUSTOMER_DESTINATION
+          ? ''
+          : `?${new URLSearchParams({ next: destination })}`
+
+      window.location.href = appPath(`/get-started${next}`)
+      return
+    }
+
+    // Account is complete
+    const profile = account.profile
+
+    // Administrator
+    if (profile.role === 'admin') {
+      window.location.href = appPath('/admin')
+      return
+    }
+
+    // Separate Management and Delivery employees
+    if (profile.role === 'employee') {
+      if (profile.department === 'Management') {
+        window.location.href = appPath('/employee')
+        return
+      }
+
+      if (profile.department === 'Delivery') {
+        window.location.href = appPath('/driver')
+        return
+      }
+
+      // Department not recognized
+      setError('Your employee department is not recognized.')
+      await supabase.auth.signOut()
+      return
+    }
+
+    // Customer account
+    if (profile.role === 'customer' || profile.role === 'user') {
+      window.location.href = appPath(destination)
+      return
+    }
+
+    // Unknown role
+    setError('Your account role is not recognized.')
+    await supabase.auth.signOut()
+
+  } catch (error) {
+    console.error('Login or account lookup failed:', error)
+    setError('Unable to complete your login. Please try again.')
+  } finally {
+    setLoading(false)
   }
+}
 
   return (
     <main className="page auth login">
@@ -157,9 +173,7 @@ function Login() {
             </div>
           </div>
 
-          <p>
-            <Link to="/forgot-password">Forgot password?</Link>
-          </p>
+          <p><Link to="/forgot-password">Forgot password?</Link></p>
 
           {error && <FieldError id="login-error">{error}</FieldError>}
 
