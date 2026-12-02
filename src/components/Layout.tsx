@@ -32,6 +32,10 @@ export default function Layout() {
   const cartCount = useCartCount()
   const { pathname } = useLocation()
 
+  const isAdminWorkspace =
+  role === 'admin' &&
+  (pathname === '/admin' || pathname.startsWith('/admin/'))
+
   // Each route gets its own title, so screen readers and tabs say where you are.
   useEffect(() => {
     document.title = titleForPath(pathname)
@@ -76,7 +80,7 @@ export default function Layout() {
 
   // Hiding a link only tidies the nav; pages still check access themselves.
   return (
-    <div className="app-shell">
+    <div className={`app-shell${isAdminWorkspace ? ' admin-workspace' : ''}`}>
       <a className="skip-link" href="#page-content">Skip to content</a>
       <header className="site-header">
         <nav className="site-nav" aria-label="Main">

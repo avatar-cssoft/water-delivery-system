@@ -16,6 +16,7 @@ import UserAccounts from './pages/users/UserAccount'
 import Settings from './pages/Settings'
 import Accessibility from './pages/Accessibility'
 import Privacy from './pages/Privacy'
+import PlatformAdminLayout from './pages/admin/PlatformAdminLayout'
 
 // Admin imports
 import Admin from './pages/admin/admin'
@@ -156,13 +157,17 @@ export default function App() {
               }
             />
 
-            {/* Admin routes */}
-            <Route path="admin" element={<Admin />} />
-            <Route path="admin/orders" element={<AdminOrders />} />
-            <Route path="admin/products" element={<Products />} />
-            <Route path="admin/employees" element={<Employee />} />
-            <Route path="admin/employees/add" element={<AddEmployee />} />
-            <Route path="admin/employees/edit" element={<EditEmployee />} />
+            {/* Platform Admin routes */}
+            <Route path="admin" element={<PlatformAdminLayout />}>
+              <Route index element={<Admin />} />
+              <Route path="orders" element={<AdminOrders />} />
+
+              {/* Legacy management routes — retained during migration */}
+              <Route path="products" element={<Products />} />
+              <Route path="employees" element={<Employee />} />
+              <Route path="employees/add" element={<AddEmployee />} />
+              <Route path="employees/edit" element={<EditEmployee />} />
+            </Route>
 
             {/* Redirect older paths */}
             <Route
