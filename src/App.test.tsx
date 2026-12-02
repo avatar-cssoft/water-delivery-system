@@ -19,9 +19,10 @@ const getCurrentUserProfile = vi.fn<
 const getCurrentAccountState = vi.fn<
   () => Promise<CurrentAccountState>
 >()
-const { getUser, getProfile } = vi.hoisted(() => ({
+const { getUser, getProfile, signInWithOtp } = vi.hoisted(() => ({
   getUser: vi.fn(),
   getProfile: vi.fn(),
+  signInWithOtp: vi.fn(),
 }))
 
 vi.mock('./lib/api/auth', () => ({
@@ -59,6 +60,7 @@ vi.mock('./lib/supabase', () => {
       auth: {
         getSession: () => Promise.resolve({ data: { session: null }, error: null }),
         getUser,
+        signInWithOtp,
         signOut: () => Promise.resolve({ error: null }),
         onAuthStateChange: (callback: (event: string) => void) => {
           authListeners.add(callback)
@@ -119,6 +121,8 @@ beforeEach(() => {
   getUser.mockResolvedValue({ data: { user: null }, error: null })
   getProfile.mockReset()
   getProfile.mockResolvedValue({ data: null, error: null })
+  signInWithOtp.mockReset()
+  signInWithOtp.mockResolvedValue({ data: {}, error: null })
 })
 
 
@@ -164,7 +168,7 @@ describe('App routes (signed-out guest)', () => {
 
   it.each([
     ['/login', 'Log in'],
-    ['/register', 'Customer Registration'],
+    ['/register', 'Create an account'],
     ['/settings', 'Settings'],
     ['/accessibility', 'Accessibility'],
     ['/stations', 'Find your water station'],
@@ -214,12 +218,12 @@ describe('App routes (signed-out guest)', () => {
     )
 
     await screen.findByRole('heading', {
-      name: 'Customer Registration',
+      name: 'Create an account',
     })
 
     const page = within(screen.getByRole('main'))
 
-    fireEvent.click(page.getByRole('button', { name: 'Register' }))
+    fireEvent.click(page.getByRole('button', { name: 'Send verification link' }))
 
     expect(page.getByLabelText(/Email Address/i)).toHaveFocus()
 
@@ -766,5 +770,213 @@ describe('Account completion guard', () => {
     expect(
       page.getByRole('button', { name: 'Logout' }),
     ).toBeInTheDocument()
+  })
+})
+
+
+describe('Customer registration', () => {
+  async function openRegistration(path = '/register') {
+    renderAt(path)
+
+    await screen.findByRole('heading', {
+      name: 'Create an account',
+    })
+
+    return within(screen.getByRole('main'))
+  }
+
+  it('submits a valid registration and shows the verification confirmation', async () => {
+    const page = await openRegistration()
+
+    fireEvent.change(page.getByLabelText(/Email Address/i), {
+      target: { value: 'Customer@Example.com' },
+    })
+
+    fireEvent.click(
+      page.getByRole('checkbox', { name: /I have read the/i }),
+    )
+
+    fireEvent.click(
+      page.getByRole('button', { name: 'Send verification link' }),
+    )
+
+    expect(
+      await screen.findByRole('heading', { name: 'Check your email' }),
+    ).toBeInTheDocument()
+
+    expect(signInWithOtp).toHaveBeenCalledTimes(1)
+
+    expect(signInWithOtp).toHaveBeenCalledWith({
+      email: 'customer@example.com',
+      options: {
+        shouldCreateUser: true,
+        emailRedirectTo: new URL(
+          `${import.meta.env.BASE_URL}get-started`,
+          window.location.origin,
+        ).href,
+        data: {
+          marketing_sms_opt_in: false,
+        },
+      },
+    })
+
+    expect(
+      screen.getByText('customer@example.com'),
+    ).toBeInTheDocument()
+  })
+
+  it('blocks registration without privacy consent', async () => {
+    const page = await openRegistration()
+
+    fireEvent.change(page.getByLabelText(/Email Address/i), {
+      target: { value: 'customer@example.com' },
+    })
+
+    fireEvent.click(
+      page.getByRole('button', { name: 'Send verification link' }),
+    )
+
+    expect(
+      await screen.findByText(
+        'Please confirm you have read the privacy notice to create an account.',
+      ),
+    ).toBeInTheDocument()
+
+    expect(
+      page.getByRole('checkbox', { name: /I have read the/i }),
+    ).toHaveFocus()
+
+    expect(signInWithOtp).not.toHaveBeenCalled()
+  })
+
+  it('includes marketing consent when the customer opts in', async () => {
+    const page = await openRegistration()
+
+    fireEvent.change(page.getByLabelText(/Email Address/i), {
+      target: { value: 'customer@example.com' },
+    })
+
+    fireEvent.click(
+      page.getByRole('checkbox', { name: /I have read the/i }),
+    )
+
+    fireEvent.click(
+      page.getByRole('checkbox', { name: /Text me promotions/i }),
+    )
+
+    fireEvent.click(
+      page.getByRole('button', { name: 'Send verification link' }),
+    )
+
+    await screen.findByRole('heading', { name: 'Check your email' })
+
+    expect(signInWithOtp).toHaveBeenCalledWith(
+      expect.objectContaining({
+        options: expect.objectContaining({
+          data: {
+            marketing_sms_opt_in: true,
+          },
+        }),
+      }),
+    )
+  })
+
+  it('allows registration without optional marketing consent', async () => {
+    const page = await openRegistration()
+
+    const marketing = page.getByRole('checkbox', {
+      name: /Text me promotions/i,
+    })
+
+    expect(marketing).not.toBeChecked()
+
+    fireEvent.change(page.getByLabelText(/Email Address/i), {
+      target: { value: 'customer@example.com' },
+    })
+
+    fireEvent.click(
+      page.getByRole('checkbox', { name: /I have read the/i }),
+    )
+
+    fireEvent.click(
+      page.getByRole('button', { name: 'Send verification link' }),
+    )
+
+    await screen.findByRole('heading', { name: 'Check your email' })
+
+    expect(signInWithOtp).toHaveBeenCalledWith(
+      expect.objectContaining({
+        options: expect.objectContaining({
+          data: {
+            marketing_sms_opt_in: false,
+          },
+        }),
+      }),
+    )
+  })
+
+  it('preserves the checkout destination in the verification link', async () => {
+    const page = await openRegistration('/register?next=%2Fcheckout')
+
+    fireEvent.change(page.getByLabelText(/Email Address/i), {
+      target: { value: 'customer@example.com' },
+    })
+
+    fireEvent.click(
+      page.getByRole('checkbox', { name: /I have read the/i }),
+    )
+
+    fireEvent.click(
+      page.getByRole('button', { name: 'Send verification link' }),
+    )
+
+    await screen.findByRole('heading', { name: 'Check your email' })
+
+    expect(signInWithOtp).toHaveBeenCalledTimes(1)
+
+    const request = signInWithOtp.mock.calls[0][0]
+    const redirectUrl = new URL(request.options.emailRedirectTo)
+
+    expect(redirectUrl.pathname).toBe(
+      `${import.meta.env.BASE_URL}get-started`,
+    )
+
+    expect(redirectUrl.searchParams.get('next')).toBe('/checkout')
+  })
+
+  it('clears previous consent when using a different email', async () => {
+    const page = await openRegistration()
+
+    fireEvent.change(page.getByLabelText(/Email Address/i), {
+      target: { value: 'customer@example.com' },
+    })
+
+    fireEvent.click(
+      page.getByRole('checkbox', { name: /I have read the/i }),
+    )
+
+    fireEvent.click(
+      page.getByRole('checkbox', { name: /Text me promotions/i }),
+    )
+
+    fireEvent.click(
+      page.getByRole('button', { name: 'Send verification link' }),
+    )
+
+    await screen.findByRole('heading', { name: 'Check your email' })
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Use a different email' }),
+    )
+
+    await screen.findByRole('heading', { name: 'Create an account' })
+
+    expect(
+      screen.getByRole('checkbox', { name: /Text me promotions/i }),
+    ).not.toBeChecked()
+
+    expect(
+      screen.getByRole('checkbox', { name: /I have read the/i }),
+    ).not.toBeChecked()
   })
 })
