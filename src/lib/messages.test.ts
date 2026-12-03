@@ -29,6 +29,9 @@ describe('checkout error codes', () => {
     ['CHECKOUT_PRICE', null, 'price', 'Prices or fees changed'],
     ['CHECKOUT_LOGIN', null, 'login', 'Log in'],
     ['CHECKOUT_INVALID', null, 'invalid', 'isn’t valid'],
+    ['CHECKOUT_PENDING_LIMIT', '3', 'pending_limit', 'already have 3 open orders'],
+    ['CHECKOUT_PENDING_LIMIT', null, 'pending_limit', 'several open orders'],
+    ['CHECKOUT_INPUT', null, 'input', 'too long'],
   ])('maps %s to a distinct message', (code, details, kind, text) => {
     const failure = describeCheckoutError({ message: code, details }, products)
     expect(failure.kind).toBe(kind)

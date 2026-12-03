@@ -24,6 +24,12 @@ let deliveryError: Error | null
 let orderError: Error | null
 let customerError: Error | null
 
+function defaultRpc(name: string) {
+  return name === 'get_rider_orders'
+    ? { data: null, error: { code: 'PGRST202', message: 'function not found' } }
+    : { data: null, error: null }
+}
+
 describe('Driver deliveries', () => {
   beforeEach(() => {
     getUser.mockReset().mockResolvedValue({
@@ -57,7 +63,8 @@ describe('Driver deliveries', () => {
     orderError = null
     customerError = null
     queryCalls.length = 0
-    rpc.mockReset().mockResolvedValue({ data: null, error: null })
+    // By default get_rider_orders is not deployed, so the page uses its select('*') fallback.
+    rpc.mockReset().mockImplementation((name: string) => Promise.resolve(defaultRpc(name)))
 
     from.mockReset().mockImplementation((table: string) => {
       const query = {
@@ -134,6 +141,44 @@ describe('Driver deliveries', () => {
     })
     // Riders never read customer profiles.
     expect(queryCalls.some(call => call.table === 'profiles')).toBe(false)
+  })
+
+  it('loads orders through get_rider_orders without selecting order rows', async () => {
+    const { user_id: _userId, recipient_name: _recipient, ...columns } = orderRows[0]
+    void _userId
+    void _recipient
+    rpc.mockImplementation((name: string) =>
+      Promise.resolve(
+        name === 'get_rider_orders'
+          ? { data: [{ ...columns, customer_name: 'Maria' }], error: null }
+          : { data: null, error: null },
+      ),
+    )
+    render(<DriverDeliveries />)
+
+    expect(await screen.findByRole('heading', { name: 'Order #ORD-21' }))
+      .toBeInTheDocument()
+    expect(screen.getByText('Maria')).toBeInTheDocument()
+    expect(screen.getByText('Total: ₱120.00')).toBeInTheDocument()
+    expect(screen.getByText('Across the chapel, blue gate')).toBeInTheDocument()
+    expect(rpc).toHaveBeenCalledWith('get_rider_orders')
+    expect(queryCalls.some(call => call.table === 'orders')).toBe(false)
+  })
+
+  it('shows an error, not the fallback, when get_rider_orders fails for another reason', async () => {
+    rpc.mockImplementation((name: string) =>
+      Promise.resolve(
+        name === 'get_rider_orders'
+          ? { data: null, error: { code: '42501', message: 'permission denied' } }
+          : { data: null, error: null },
+      ),
+    )
+    render(<DriverDeliveries />)
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'We could not load your deliveries',
+    )
+    expect(queryCalls.some(call => call.table === 'orders')).toBe(false)
   })
 
   it.each([
@@ -288,7 +333,7 @@ describe('Driver deliveries', () => {
     rpc.mockImplementation((name: string) =>
       name === 'get_returned_containers'
         ? Promise.resolve({ data: 0, error: null })
-        : Promise.resolve({ data: null, error: null }),
+        : Promise.resolve(defaultRpc(name)),
     )
     render(<DriverDeliveries />)
 
@@ -332,7 +377,7 @@ describe('Driver deliveries', () => {
             data: null,
             error: new Error('Delivery has already recorded returns'),
           })
-        : Promise.resolve({ data: null, error: null }),
+        : Promise.resolve(defaultRpc(name)),
     )
     deliveryRows[0].status = 'out_for_delivery'
     orderRows[0].status = 'delivered'

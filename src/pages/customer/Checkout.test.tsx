@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Product } from '../../lib/api/products'
 import { getCart, saveCart } from '../../lib/cart'
 import { customerLoginDestination } from '../../lib/navigation'
@@ -163,6 +163,15 @@ describe('Checkout delivery address', () => {
 })
 
 describe('Checkout confirmation', () => {
+  const originalClipboard = Object.getOwnPropertyDescriptor(navigator, 'clipboard')
+  afterEach(() => {
+    if (originalClipboard) {
+      Object.defineProperty(navigator, 'clipboard', originalClipboard)
+    } else {
+      delete (navigator as { clipboard?: unknown }).clipboard
+    }
+  })
+
   it('shows the order reference on checkout and copies it', async () => {
     const writeText = vi.fn().mockResolvedValue(undefined)
     Object.defineProperty(navigator, 'clipboard', {

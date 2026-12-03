@@ -28,5 +28,9 @@ dist-ssr
 *.sln
 *.sw?
 
-//supabese
+# Supabase CLI local state
 supabase/.temp/
+
+# Scratch files that must never be committed
+todo.txt
+Claude outputs/

@@ -4,7 +4,7 @@ import { isNetworkFailure } from './network'
 
 export type CheckoutFailureKind =
   | 'login' | 'stock' | 'quantity' | 'minimum' | 'zone' | 'hours' | 'price'
-  | 'invalid' | 'network' | 'unknown'
+  | 'invalid' | 'pending_limit' | 'input' | 'network' | 'unknown'
 
 export type CheckoutFailure = {
   kind: CheckoutFailureKind
@@ -64,6 +64,16 @@ export function describeCheckoutError(
     }
     case 'CHECKOUT_PRICE':
       return { kind: 'price', message: 'Prices or fees changed. Review your cart and the total, then place your order again.' }
+    case 'CHECKOUT_PENDING_LIMIT': {
+      const limit = Number(rpc.details)
+      const held = Number.isInteger(limit) && limit > 0 ? `${limit} open orders` : 'several open orders'
+      return {
+        kind: 'pending_limit',
+        message: `You already have ${held} waiting to be delivered or paid. Wait for one to be completed, or contact the station, before placing another.`,
+      }
+    }
+    case 'CHECKOUT_INPUT':
+      return { kind: 'input', message: 'Something you typed is too long. Shorten your address, name, barangay or delivery notes and try again.' }
     case 'CHECKOUT_INVALID':
       return { kind: 'invalid', message: 'Something in the order isn’t valid. Check your address, barangay and payment choice.' }
     default:
