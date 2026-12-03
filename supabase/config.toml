@@ -1,3 +1,27 @@
+# A stable id for the local stack; it is not the hosted project ref.
+project_id = "water-delivery-system"
+
+[auth]
+enabled = true
+# Where auth emails send people, and the only places they may be redirected to.
+site_url = "https://avatar-cssoft.github.io/water-delivery-system"
+additional_redirect_urls = [
+  "https://avatar-cssoft.github.io/water-delivery-system/get-started",
+  "https://avatar-cssoft.github.io/water-delivery-system/reset-password",
+  "http://localhost:5173",
+]
+# Server-side password rules. The client (src/lib/validation/password.ts) also asks for a
+# special character and caps length at 16; the CLI offers no cap, and the closest
+# complexity level that does not reject admin-created employee passwords is below
+# (see docs/database-runbook.md for the stricter "..._symbols" option).
+minimum_password_length = 8
+password_requirements = "lower_upper_letters_digits"
+
+[auth.email]
+enable_signup = true
+enable_confirmations = true
+secure_password_change = true
+
 
 [functions.create-employee]
 enabled = true

@@ -7,6 +7,7 @@ import {
 import { createPortal } from 'react-dom'
 import { Navigate } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
+import { isMissingFunction } from '../../lib/supabaseErrors'
 import DispatchMap from '../../components/DispatchMap'
 import PaymentReview from '../../components/PaymentReview'
 import { Skeleton } from '../../components/Feedback'
@@ -437,7 +438,7 @@ export default function Orders() {
     }
   }
 
-  // Delete an order and its delivery assignment.
+  // Remove an order: a soft cancel ("Removed by admin") done in one database call.
   async function deleteOrder(orderId: number) {
     setConfirmDeleteId(null)
 
@@ -446,31 +447,51 @@ export default function Orders() {
     setMessage('')
 
     try {
-      // Remove associated delivery records first.
-      const { error: deliveryError } = await supabase
-        .from('deliveries')
-        .delete()
-        .eq('order_id', orderId)
+      let hardDeleted = false
+      const { error: rpcError } = await supabase.rpc('admin_delete_order', {
+        p_order_id: orderId,
+      })
 
-      if (deliveryError) throw deliveryError
+      if (rpcError) {
+        // TODO: remove this fallback once migration 20261203130000 is applied
+        // everywhere. It is the old two-step hard delete, which is not atomic.
+        if (!isMissingFunction(rpcError)) throw rpcError
 
-      // Delete the order.
-      const { error: orderError } = await supabase
-        .from('orders')
-        .delete()
-        .eq('id', orderId)
+        const { error: deliveryError } = await supabase
+          .from('deliveries')
+          .delete()
+          .eq('order_id', orderId)
 
-      if (orderError) throw orderError
+        if (deliveryError) throw deliveryError
 
+        const { error: orderError } = await supabase
+          .from('orders')
+          .delete()
+          .eq('id', orderId)
+
+        if (orderError) throw orderError
+        hardDeleted = true
+      }
+
+      // The RPC keeps the order as Cancelled; the fallback really deletes it.
       // Update the page without reloading.
       setOrders((current) =>
-        current.filter((order) => order.id !== orderId),
+        hardDeleted
+          ? current.filter((order) => order.id !== orderId)
+          : current.map((order) =>
+              order.id === orderId ? { ...order, status: 'cancelled' } : order,
+            ),
       )
 
       setAssignments((current) => {
-        const updated = { ...current }
-        delete updated[orderId]
-        return updated
+        const existing = current[orderId]
+        if (!existing) return current
+        if (hardDeleted) {
+          const updated = { ...current }
+          delete updated[orderId]
+          return updated
+        }
+        return { ...current, [orderId]: { ...existing, status: 'cancelled' } }
       })
 
       setSelectedRiders((current) => {
@@ -484,12 +505,19 @@ export default function Orders() {
         setPickerAnchor(null)
       }
 
-      setMessage(`Order #${orderId} deleted successfully.`)
+      setMessage(
+        hardDeleted
+          ? `Order #${orderId} removed.`
+          : `Order #${orderId} removed. It now shows as Cancelled.`,
+      )
     } catch (caught) {
+      const text = (caught as { message?: unknown } | null)?.message
       setError(
-        caught instanceof Error
-          ? caught.message
-          : `Could not delete order #${orderId}.`,
+        typeof text === 'string' && /delivered order/i.test(text)
+          ? 'A delivered order cannot be removed.'
+          : typeof text === 'string' && text
+            ? text
+            : `Could not remove order #${orderId}.`,
       )
     } finally {
       setDeletingOrderId(null)
@@ -695,15 +723,15 @@ export default function Orders() {
                               {order.delivery_instructions || 'None for this order.'}
                             </p>
                             {confirmDeleteId === order.id ? (
-                              <div className="confirm-inline" role="group" aria-label={`Delete order #${order.id}`}>
-                                <p>Delete order #{order.id}? This cannot be undone.</p>
+                              <div className="confirm-inline" role="group" aria-label={`Remove order #${order.id}`}>
+                                <p>Remove order #{order.id}? It will be marked Cancelled (removed by admin) and its stock returned.</p>
                                 <button
                                   type="button"
                                   className="btn btn-danger-solid"
                                   disabled={deletingOrderId !== null || updatingOrderId !== null}
                                   onClick={() => void deleteOrder(order.id)}
                                 >
-                                  Yes, delete
+                                  Yes, remove
                                 </button>
                                 <button
                                   type="button"
@@ -723,7 +751,7 @@ export default function Orders() {
                                 }
                                 onClick={() => setConfirmDeleteId(order.id)}
                               >
-                                {deleting ? 'Deleting...' : 'Delete order'}
+                                {deleting ? 'Removing...' : 'Remove order'}
                               </button>
                             )}
                           </td>

@@ -175,7 +175,6 @@ describe('App routes (signed-out guest)', () => {
     ['/stations', 'Find your water station'],
     ['/cart', 'My cart'],
     ['/checkout', 'Checkout'],
-    ['/admin/products', 'Products'],
   ])('shows %s inside the layout', async (path, heading) => {
     renderAt(path)
     expect(mainNav()).toBeInTheDocument()
@@ -496,6 +495,78 @@ describe('App routes (signed-out guest)', () => {
     ).toHaveAttribute('href', '/stations')
   })
 })
+
+describe('Route guards by role', () => {
+  type Who = 'guest' | 'customer' | 'employee' | 'admin'
+  const ADMIN_ONLY = [
+    '/admin',
+    '/admin/orders',
+    '/admin/products',
+    '/admin/employees',
+    '/admin/employees/add',
+    '/admin/employees/edit',
+  ]
+  const STAFF = ['/employee/orders']
+
+  // Where each role ends up when it may not open the route. Customers land on Home.
+  const redirectFor: Record<Who, string> = {
+    guest: '/login',
+    customer: '/',
+    employee: '/employee',
+    admin: '/admin',
+  }
+
+  function signIn(who: Who) {
+    if (who === 'guest') return setProfile(null)
+    const role = who === 'customer' ? 'user' : who
+    setProfile(role, who === 'employee' ? 'Management' : null)
+    getUser.mockResolvedValue({ data: { user: { id: `${who}-id` } }, error: null })
+    getProfile.mockResolvedValue({ data: { id: `${who}-id`, role }, error: null })
+  }
+
+  const cases: [string, Who, boolean][] = [
+    ...ADMIN_ONLY.flatMap((path): [string, Who, boolean][] => [
+      [path, 'guest', false],
+      [path, 'customer', false],
+      [path, 'employee', false],
+      [path, 'admin', true],
+    ]),
+    ...STAFF.flatMap((path): [string, Who, boolean][] => [
+      [path, 'guest', false],
+      [path, 'customer', false],
+      [path, 'employee', true],
+      [path, 'admin', true],
+    ]),
+  ]
+
+  it.each(cases)('%s as %s is %s', async (path, who, allowed) => {
+    signIn(who)
+    renderAt(path)
+
+    if (allowed) {
+      await within(mainNav()).findByRole('button', { name: 'Logout' })
+      expect(window.location.pathname).toBe(path)
+    } else {
+      await waitFor(() => expect(window.location.pathname).toBe(redirectFor[who]))
+    }
+  })
+
+  it('does not render an admin page to a customer before redirecting', async () => {
+    signIn('customer')
+    renderAt('/admin/products')
+
+    await waitFor(() => expect(window.location.pathname).toBe('/'))
+    expect(screen.queryByRole('heading', { name: 'Products' })).not.toBeInTheDocument()
+  })
+
+  it('sends a Delivery employee from an admin page to the Driver Dashboard', async () => {
+    setProfile('employee', 'Delivery')
+    renderAt('/admin/orders')
+
+    await waitFor(() => expect(window.location.pathname).toBe('/driver'))
+  })
+})
+
 
 describe('Nav links by role', () => {
   it('shows guests only public navigation pages', async () => {
