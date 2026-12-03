@@ -9,20 +9,26 @@ import {
 } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Product } from './lib/api/products'
+import type { CurrentAccountState } from './lib/api/auth'
 import App from './App'
 
 const getProducts = vi.fn<() => Promise<Product[]>>()
 const getCurrentUserProfile = vi.fn<
   () => Promise<{ role: string; department: string | null } | null>
 >()
-const { getUser, getProfile } = vi.hoisted(() => ({
+const getCurrentAccountState = vi.fn<
+  () => Promise<CurrentAccountState>
+>()
+const { getUser, getProfile, signInWithOtp } = vi.hoisted(() => ({
   getUser: vi.fn(),
   getProfile: vi.fn(),
+  signInWithOtp: vi.fn(),
 }))
 
 vi.mock('./lib/api/auth', () => ({
   getCurrentUserProfile: () => getCurrentUserProfile(),
   getCurrentUserRole: () => Promise.resolve('employee'),
+  getCurrentAccountState: () => getCurrentAccountState(),
 }))
 
 vi.mock('./lib/api/products', async (importOriginal) => {
@@ -54,6 +60,7 @@ vi.mock('./lib/supabase', () => {
       auth: {
         getSession: () => Promise.resolve({ data: { session: null }, error: null }),
         getUser,
+        signInWithOtp,
         signOut: () => Promise.resolve({ error: null }),
         onAuthStateChange: (callback: (event: string) => void) => {
           authListeners.add(callback)
@@ -87,9 +94,19 @@ function footerNav() {
   return screen.getByRole('navigation', { name: 'Footer' })
 }
 
+
 function setProfile(role: string | null, department: string | null = null) {
   getCurrentUserProfile.mockResolvedValue(
     role === null ? null : { role, department },
+  )
+
+  getCurrentAccountState.mockResolvedValue(
+    role === null
+      ? { status: 'guest' }
+      : {
+          status: 'complete',
+          profile: { role, department },
+        },
   )
 }
 
@@ -98,12 +115,16 @@ beforeEach(() => {
   getProducts.mockReset()
   getProducts.mockResolvedValue([product])
   getCurrentUserProfile.mockReset()
+  getCurrentAccountState.mockReset()
   setProfile(null)
   getUser.mockReset()
   getUser.mockResolvedValue({ data: { user: null }, error: null })
   getProfile.mockReset()
   getProfile.mockResolvedValue({ data: null, error: null })
+  signInWithOtp.mockReset()
+  signInWithOtp.mockResolvedValue({ data: {}, error: null })
 })
+
 
 // Nav link names in order, once the role has loaded.
 async function navLinks() {
@@ -162,34 +183,65 @@ describe('App routes (signed-out guest)', () => {
     expect(await screen.findByRole('heading', { name: heading })).toBeInTheDocument()
   })
 
-  it('keeps the typed password when toggling visibility during checkout login', () => {
+  it('keeps the typed password when toggling visibility during checkout login', async () => {
     renderAt('/login?next=/checkout')
-    expect(screen.getByText('Your cart is saved.')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Log in to continue checkout' })).toBeInTheDocument()
+
+    expect(
+      await screen.findByText('Your cart is saved.')
+    ).toBeInTheDocument()
+
+    expect(screen.getByRole('button', {
+      name: 'Log in to continue checkout'
+    })).toBeInTheDocument()
+
     const password = screen.getByLabelText('Password', { exact: true })
+
     fireEvent.change(password, { target: { value: 'example' } })
     fireEvent.click(screen.getByRole('button', { name: 'Show password' }))
+
     expect(password).toHaveAttribute('type', 'text')
+
     fireEvent.click(screen.getByRole('button', { name: 'Hide password' }))
+
     expect(password).toHaveAttribute('type', 'password')
     expect(password).toHaveValue('example')
   })
 
-  it('preserves checkout through registration and focuses the missing email', () => {
+  it('preserves checkout through registration and points to the first missing field', async () => {
     renderAt('/login?next=/checkout')
-    fireEvent.click(within(screen.getByRole('main')).getByRole('link', { name: 'Register' }))
+
+    await screen.findByRole('heading', { name: 'Log in' })
+
+    fireEvent.click(
+      within(screen.getByRole('main')).getByRole('link', {
+        name: 'Register',
+      }),
+    )
+
+    await screen.findByRole('heading', {
+      name: 'Create an account',
+    })
+
     const page = within(screen.getByRole('main'))
+
     fireEvent.click(page.getByRole('button', { name: 'Send verification link' }))
+
     expect(page.getByLabelText(/Email Address/i)).toHaveFocus()
+
     fireEvent.click(page.getByRole('link', { name: 'Log in' }))
-    expect(screen.getByRole('button', { name: 'Log in to continue checkout' })).toBeInTheDocument()
+
+    expect(
+      await screen.findByRole('button', {
+        name: 'Log in to continue checkout',
+      }),
+    ).toBeInTheDocument()
   })
 
   it('sends the old Customer Home to Home, with the station and customer shortcuts', async () => {
     setProfile('user')
     renderAt('/customerHome')
 
-    expect(window.location.pathname).toBe('/')
+    await waitFor(() => expect(window.location.pathname).toBe('/'))
     expect(
       await screen.findByRole('heading', { level: 1, name: 'Find your water station' }),
     ).toBeInTheDocument()
@@ -224,6 +276,7 @@ describe('App routes (signed-out guest)', () => {
 
   it('lets visitors access Accessibility but gates Address Logbook', async () => {
     renderAt('/settings')
+    await screen.findByRole('heading', { name: 'Settings' })
 
     expect(
       screen.queryByRole('link', { name: 'Address logbook' }),
@@ -256,7 +309,7 @@ describe('App routes (signed-out guest)', () => {
   it('applies and saves accessibility choices across the app', async () => {
     renderAt('/accessibility')
 
-    fireEvent.click(screen.getByRole('radio', { name: /Light/ }))
+    fireEvent.click(await screen.findByRole('radio', { name: /Light/ }))
     fireEvent.click(screen.getByRole('radio', { name: /Extra large/ }))
 
     expect(document.documentElement).toHaveAttribute('data-theme', 'light')
@@ -280,14 +333,20 @@ describe('App routes (signed-out guest)', () => {
     )
   })
 
-  it('restores accessibility choices saved on this device', () => {
+  it('restores accessibility choices saved on this device', async () => {
     localStorage.setItem('accessibility-theme', 'light')
     localStorage.setItem('accessibility-text-size', 'large')
 
     renderAt('/accessibility')
 
-    expect(screen.getByRole('radio', { name: /Light/ })).toBeChecked()
-    expect(screen.getByRole('radio', { name: /^Large/ })).toBeChecked()
+    expect(
+      await screen.findByRole('radio', { name: /Light/ })
+    ).toBeChecked()
+
+    expect(
+      screen.getByRole('radio', { name: /^Large/ })
+    ).toBeChecked()
+
     expect(document.documentElement).toHaveAttribute('data-theme', 'light')
     expect(document.documentElement).toHaveAttribute('data-text-size', 'large')
   })
@@ -405,9 +464,12 @@ describe('App routes (signed-out guest)', () => {
     ['/products', '/catalog'],
     ['/customer', '/'],
     ['/rider', '/employee'],
-  ])('sends the old path %s to %s', (oldPath, newPath) => {
+  ])('sends the old path %s to %s', async (oldPath, newPath) => {
     renderAt(oldPath)
-    expect(window.location.pathname).toBe(newPath)
+
+    await waitFor(() => {
+      expect(window.location.pathname).toBe(newPath)
+    })
   })
 
   it.each([
@@ -420,11 +482,15 @@ describe('App routes (signed-out guest)', () => {
     await waitFor(() => expect(window.location.pathname).toBe(dashboard))
   })
 
-  it('shows the not-found page for an unknown path', () => {
+  it('shows the not-found page for an unknown path', async () => {
     renderAt('/no-such-page')
+
     expect(
-      screen.getByRole('heading', { name: 'This page isn’t here' }),
+      await screen.findByRole('heading', {
+        name: 'This page isn’t here',
+      }),
     ).toBeInTheDocument()
+
     expect(
       screen.getByRole('link', { name: 'Back to stations' }),
     ).toHaveAttribute('href', '/stations')
@@ -537,13 +603,381 @@ describe('Nav links by role', () => {
     ])
   })
 
-  it('shows only Account and Logout when the role can not be loaded', async () => {
-    getCurrentUserProfile.mockRejectedValue(new Error('network down'))
+
+  
+  it('shows an account error when the role can not be loaded', async () => {
+    getCurrentAccountState.mockRejectedValue(new Error('network down'))
+
     renderAt('/')
-    await within(mainNav()).findByRole('button', { name: 'Logout' })
-    expect(await navLinks()).toEqual(['Home', 'Account', 'Settings'])
+
     expect(
-      screen.getByRole('button', { name: 'Logout' }),
+      await screen.findByRole('heading', {
+        name: 'Unable to check your account',
+      }),
     ).toBeInTheDocument()
+
+    const page = within(screen.getByRole('main'))
+
+    expect(
+      page.getByRole('button', { name: 'Try again' }),
+    ).toBeInTheDocument()
+
+    expect(
+      page.getByRole('button', { name: 'Logout' }),
+    ).toBeInTheDocument()
+
+    await waitFor(() => {
+      const nav = within(mainNav())
+
+      const links = nav
+        .getAllByRole('link')
+        .filter((link) => !link.classList.contains('brand'))
+
+      expect(links).toHaveLength(0)
+
+      expect(
+        nav.queryByRole('button', { name: 'Logout' }),
+      ).not.toBeInTheDocument()
+
+      expect(
+        screen.queryByRole('navigation', { name: 'Footer' }),
+      ).not.toBeInTheDocument()
+    })
+  })
+
+
+})
+
+
+describe('Account completion guard', () => {
+  it.each([
+    '/',
+    '/account',
+    '/catalog',
+    '/cart',
+    '/checkout',
+    '/orders',
+    '/settings',
+    '/admin',
+    '/employee',
+    '/driver',
+    '/login',
+    '/register',
+  ])('redirects incomplete accounts from %s to Get Started', async (path) => {
+    getCurrentAccountState.mockResolvedValue({
+      status: 'incomplete',
+    })
+
+    renderAt(path)
+
+    await waitFor(() => {
+      expect(window.location.pathname).toBe('/get-started')
+    })
+  })
+
+  it('preserves the checkout destination for incomplete accounts', async () => {
+    getCurrentAccountState.mockResolvedValue({
+      status: 'incomplete',
+    })
+
+    renderAt('/login?next=%2Fcheckout')
+
+    await waitFor(() => {
+      expect(window.location.pathname).toBe('/get-started')
+
+      expect(
+        new URLSearchParams(window.location.search).get('next'),
+      ).toBe('/checkout')
+    })
+  })
+
+  it('restricts navigation for incomplete accounts', async () => {
+    getCurrentAccountState.mockResolvedValue({
+      status: 'incomplete',
+    })
+
+    renderAt('/get-started')
+
+    const nav = within(mainNav())
+
+    expect(
+      await nav.findByRole('link', {
+        name: 'Complete account',
+      }),
+    ).toBeInTheDocument()
+
+    expect(
+      nav.getByRole('button', { name: 'Logout' }),
+    ).toBeInTheDocument()
+
+    expect(
+      nav.queryByRole('link', { name: 'Account' }),
+    ).not.toBeInTheDocument()
+
+    expect(
+      nav.queryByRole('link', { name: /Cart/ }),
+    ).not.toBeInTheDocument()
+
+    expect(
+      nav.queryByRole('link', { name: 'Stations' }),
+    ).not.toBeInTheDocument()
+
+    expect(
+      nav.queryByRole('link', { name: 'Log in' }),
+    ).not.toBeInTheDocument()
+
+    expect(
+      nav.queryByRole('link', { name: 'Register' }),
+    ).not.toBeInTheDocument()
+
+    expect(
+      screen.queryByRole('navigation', { name: 'Footer' }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('allows incomplete accounts to access password reset', async () => {
+    getCurrentAccountState.mockResolvedValue({
+      status: 'incomplete',
+    })
+
+    renderAt('/reset-password')
+
+    await within(mainNav()).findByRole('link', {
+      name: 'Complete account',
+    })
+
+    expect(window.location.pathname).toBe('/reset-password')
+  })
+
+  it('blocks unverified accounts from accessing protected pages', async () => {
+    getCurrentAccountState.mockResolvedValue({
+      status: 'unverified',
+    })
+
+    renderAt('/account')
+
+    expect(
+      await screen.findByRole('heading', {
+        name: 'Verify your email',
+      }),
+    ).toBeInTheDocument()
+
+    const page = within(screen.getByRole('main'))
+
+    expect(
+      page.getByRole('button', { name: 'Check again' }),
+    ).toBeInTheDocument()
+
+    expect(
+      page.getByRole('button', { name: 'Logout' }),
+    ).toBeInTheDocument()
+  })
+})
+
+
+describe('Customer registration', () => {
+  async function openRegistration(path = '/register') {
+    renderAt(path)
+
+    await screen.findByRole('heading', {
+      name: 'Create an account',
+    })
+
+    return within(screen.getByRole('main'))
+  }
+
+  it('submits a valid registration and shows the verification confirmation', async () => {
+    const page = await openRegistration()
+
+    fireEvent.change(page.getByLabelText(/Email Address/i), {
+      target: { value: 'Customer@Example.com' },
+    })
+
+    fireEvent.click(
+      page.getByRole('checkbox', { name: /I have read the/i }),
+    )
+
+    fireEvent.click(
+      page.getByRole('button', { name: 'Send verification link' }),
+    )
+
+    expect(
+      await screen.findByRole('heading', { name: 'Check your email' }),
+    ).toBeInTheDocument()
+
+    expect(signInWithOtp).toHaveBeenCalledTimes(1)
+
+    expect(signInWithOtp).toHaveBeenCalledWith({
+      email: 'customer@example.com',
+      options: {
+        shouldCreateUser: true,
+        emailRedirectTo: new URL(
+          `${import.meta.env.BASE_URL}get-started`,
+          window.location.origin,
+        ).href,
+        data: {
+          marketing_sms_opt_in: false,
+        },
+      },
+    })
+
+    expect(
+      screen.getByText('customer@example.com'),
+    ).toBeInTheDocument()
+  })
+
+  it('blocks registration without privacy consent', async () => {
+    const page = await openRegistration()
+
+    fireEvent.change(page.getByLabelText(/Email Address/i), {
+      target: { value: 'customer@example.com' },
+    })
+
+    fireEvent.click(
+      page.getByRole('button', { name: 'Send verification link' }),
+    )
+
+    expect(
+      await screen.findByText(
+        'Please confirm you have read the privacy notice to create an account.',
+      ),
+    ).toBeInTheDocument()
+
+    expect(
+      page.getByRole('checkbox', { name: /I have read the/i }),
+    ).toHaveFocus()
+
+    expect(signInWithOtp).not.toHaveBeenCalled()
+  })
+
+  it('includes marketing consent when the customer opts in', async () => {
+    const page = await openRegistration()
+
+    fireEvent.change(page.getByLabelText(/Email Address/i), {
+      target: { value: 'customer@example.com' },
+    })
+
+    fireEvent.click(
+      page.getByRole('checkbox', { name: /I have read the/i }),
+    )
+
+    fireEvent.click(
+      page.getByRole('checkbox', { name: /Text me offers/i }),
+    )
+
+    fireEvent.click(
+      page.getByRole('button', { name: 'Send verification link' }),
+    )
+
+    await screen.findByRole('heading', { name: 'Check your email' })
+
+    expect(signInWithOtp).toHaveBeenCalledWith(
+      expect.objectContaining({
+        options: expect.objectContaining({
+          data: {
+            marketing_sms_opt_in: true,
+          },
+        }),
+      }),
+    )
+  })
+
+  it('allows registration without optional marketing consent', async () => {
+    const page = await openRegistration()
+
+    const marketing = page.getByRole('checkbox', {
+      name: /Text me offers/i,
+    })
+
+    expect(marketing).not.toBeChecked()
+
+    fireEvent.change(page.getByLabelText(/Email Address/i), {
+      target: { value: 'customer@example.com' },
+    })
+
+    fireEvent.click(
+      page.getByRole('checkbox', { name: /I have read the/i }),
+    )
+
+    fireEvent.click(
+      page.getByRole('button', { name: 'Send verification link' }),
+    )
+
+    await screen.findByRole('heading', { name: 'Check your email' })
+
+    expect(signInWithOtp).toHaveBeenCalledWith(
+      expect.objectContaining({
+        options: expect.objectContaining({
+          data: {
+            marketing_sms_opt_in: false,
+          },
+        }),
+      }),
+    )
+  })
+
+  it('preserves the checkout destination in the verification link', async () => {
+    const page = await openRegistration('/register?next=%2Fcheckout')
+
+    fireEvent.change(page.getByLabelText(/Email Address/i), {
+      target: { value: 'customer@example.com' },
+    })
+
+    fireEvent.click(
+      page.getByRole('checkbox', { name: /I have read the/i }),
+    )
+
+    fireEvent.click(
+      page.getByRole('button', { name: 'Send verification link' }),
+    )
+
+    await screen.findByRole('heading', { name: 'Check your email' })
+
+    expect(signInWithOtp).toHaveBeenCalledTimes(1)
+
+    const request = signInWithOtp.mock.calls[0][0]
+    const redirectUrl = new URL(request.options.emailRedirectTo)
+
+    expect(redirectUrl.pathname).toBe(
+      `${import.meta.env.BASE_URL}get-started`,
+    )
+
+    expect(redirectUrl.searchParams.get('next')).toBe('/checkout')
+  })
+
+  it('clears previous consent when using a different email', async () => {
+    const page = await openRegistration()
+
+    fireEvent.change(page.getByLabelText(/Email Address/i), {
+      target: { value: 'customer@example.com' },
+    })
+
+    fireEvent.click(
+      page.getByRole('checkbox', { name: /I have read the/i }),
+    )
+
+    fireEvent.click(
+      page.getByRole('checkbox', { name: /Text me offers/i }),
+    )
+
+    fireEvent.click(
+      page.getByRole('button', { name: 'Send verification link' }),
+    )
+
+    await screen.findByRole('heading', { name: 'Check your email' })
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Use a different email' }),
+    )
+
+    await screen.findByRole('heading', { name: 'Create an account' })
+
+    expect(
+      screen.getByRole('checkbox', { name: /Text me offers/i }),
+    ).not.toBeChecked()
+
+    expect(
+      screen.getByRole('checkbox', { name: /I have read the/i }),
+    ).not.toBeChecked()
   })
 })

@@ -1,5 +1,15 @@
 
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
+import {
+  BrowserRouter,
+  Navigate,
+  Outlet,
+  Route,
+  Routes,
+  useLocation,
+} from 'react-router-dom'
+import { clearSessionData } from './lib/cart'
+import { appPath } from './lib/navigation'
+import { supabase } from './lib/supabase'
 import type { ReactNode } from 'react'
 import Layout from './components/Layout'
 import { useNavRole } from './components/useNavRole'
@@ -8,8 +18,15 @@ import Home from './pages/Home'
 import Landing from './pages/Landing'
 import { Skeleton } from './components/Feedback'
 import NotFound from './pages/NotFound'
+
+// Authentication imports
 import Login from './pages/auth/Login'
 import Register from './pages/auth/Register'
+import ForgotPassword from './pages/auth/ForgotPassword'
+import ResetPassword from './pages/auth/ResetPassword'
+import GetStarted from './pages/auth/GetStarted'
+
+// User account imports
 import AddressLogbook from './pages/users/AddressLogbook'
 import ChangePassword from './pages/users/ChangePassword'
 import UserAccounts from './pages/users/UserAccount'
@@ -36,9 +53,92 @@ import Catalog from './pages/customer/Catalog'
 import Cart from './pages/customer/Cart'
 import Checkout from './pages/customer/Checkout'
 import DriverDashboard from './pages/driver/DriverDashboard'
-import ForgotPassword from './pages/auth/ForgotPassword'
-import ResetPassword from './pages/auth/ResetPassword'
-import GetStarted from './pages/auth/GetStarted'
+
+
+function AccountCompletionGuard() {
+  const { role } = useNavRole()
+  const location = useLocation()
+
+  const handleLogout = async () => {
+    const { error } = await supabase.auth.signOut()
+
+    if (error) {
+      window.alert('Unable to log out. Please try again.')
+      return
+    }
+
+    // Clear locally stored session data on shared devices.
+    clearSessionData()
+
+    window.location.href = appPath('/')
+  }
+
+  if (role === 'checking') {
+    return (
+      <main className="page">
+        <Skeleton label="Checking your account..." rows={3} />
+      </main>
+    )
+  }
+
+  if (role === 'error') {
+    return (
+      <main className="page">
+        <h1>Unable to check your account</h1>
+
+        <p>
+          We could not verify your account status.
+          Please check your connection and try again.
+        </p>
+
+        <button onClick={() => window.location.reload()}>
+          Try again
+        </button>
+
+        <button onClick={handleLogout}>
+          Logout
+        </button>
+      </main>
+    )
+  }
+
+  if (role === 'unverified') {
+    return (
+      <main className="page">
+        <h1>Verify your email</h1>
+
+        <p>
+          Please check your email and open the verification
+          link before continuing.
+        </p>
+
+        <button onClick={() => window.location.reload()}>
+          Check again
+        </button>
+
+        <button onClick={handleLogout}>
+          Logout
+        </button>
+      </main>
+    )
+  }
+
+  if (
+    role === 'incomplete' &&
+    location.pathname !== '/get-started' &&
+    location.pathname !== '/reset-password'
+  ) {
+    return (
+      <Navigate
+        to={`/get-started${location.search}`}
+        replace
+      />
+    )
+  }
+
+  return <Outlet />
+}
+
 
 function EmployeeDashboardRoute() {
   const { role, department } = useNavRole()
@@ -81,7 +181,11 @@ function HomeRoute() {
   const { role } = useNavRole()
 
   if (role === 'checking') {
-    return <main className="page"><Skeleton label="Loading…" rows={3} /></main>
+    return (
+      <main className="page">
+        <Skeleton label="Loading…" rows={3} />
+      </main>
+    )
   }
 
   return role === 'guest' ? <Landing /> : <Home />
@@ -93,7 +197,11 @@ function ShopperRoute({ children }: { children: ReactNode }) {
   const { role, department } = useNavRole()
 
   if (role === 'checking') {
-    return <main className="page"><Skeleton label="Checking your account…" rows={2} /></main>
+    return (
+      <main className="page">
+        <Skeleton label="Checking your account…" rows={2} />
+      </main>
+    )
   }
 
   if (role === 'guest' || role === 'customer') {
@@ -118,6 +226,7 @@ export default function App() {
       <BrowserRouter basename={import.meta.env.BASE_URL}>
         <Routes>
           <Route element={<Layout />}>
+            <Route element={<AccountCompletionGuard />}>
             {/* Home and authentication */}
             <Route index element={<HomeRoute />} />
             <Route path="stations" element={<Home />} />
@@ -138,17 +247,61 @@ export default function App() {
             <Route path="help" element={<Help />} />
 
             {/* Customer routes */}
-            <Route path="customerHome" element={<Navigate to="/" replace />} />
-            <Route path="catalog" element={<ShopperRoute><Catalog /></ShopperRoute>} />
-            <Route path="cart" element={<ShopperRoute><Cart /></ShopperRoute>} />
-            <Route path="checkout" element={<ShopperRoute><Checkout /></ShopperRoute>} />
-            <Route path="orders" element={<ShopperRoute><OrderTracking key="list" /></ShopperRoute>} />
-            <Route path="orders/:orderId/track" element={<ShopperRoute><OrderTracking key="detail" /></ShopperRoute>} />
+            <Route
+              path="customerHome"
+              element={<Navigate to="/" replace />}
+            />
+
+            <Route
+              path="catalog"
+              element={
+                <ShopperRoute>
+                  <Catalog />
+                </ShopperRoute>
+              }
+            />
+
+            <Route
+              path="cart"
+              element={
+                <ShopperRoute>
+                  <Cart />
+                </ShopperRoute>
+              }
+            />
+
+            <Route
+              path="checkout"
+              element={
+                <ShopperRoute>
+                  <Checkout />
+                </ShopperRoute>
+              }
+            />
+
+            <Route
+              path="orders"
+              element={
+                <ShopperRoute>
+                  <OrderTracking key="list" />
+                </ShopperRoute>
+              }
+            />
+
+            <Route
+              path="orders/:orderId/track"
+              element={
+                <ShopperRoute>
+                  <OrderTracking key="detail" />
+                </ShopperRoute>
+              }
+            />
 
             {/* Employee routes */}
             <Route path="employee" element={<EmployeeDashboardRoute />} />
             <Route path="employee/orders" element={<Orders />} />
             <Route path="driver" element={<DriverDashboardRoute />} />
+
             <Route
               path="driver/profile"
               element={
@@ -171,17 +324,20 @@ export default function App() {
               path="products"
               element={<Navigate to="/catalog" replace />}
             />
+
             <Route
               path="customer"
               element={<Navigate to="/" replace />}
             />
+
             <Route
               path="rider"
               element={<Navigate to="/employee" replace />}
             />
 
-            {/* Page not found */}
-            <Route path="*" element={<NotFound />} />
+              {/* Page not found */}
+              <Route path="*" element={<NotFound />} />
+            </Route>
           </Route>
         </Routes>
       </BrowserRouter>

@@ -37,9 +37,14 @@ function Register() {
     }
 
     const privacyBox = form.elements.namedItem('privacyNotice')
-    if (privacyBox instanceof HTMLInputElement && !privacyBox.checked) {
+
+    if (!(privacyBox instanceof HTMLInputElement) || !privacyBox.checked) {
       setError('Please confirm you have read the privacy notice to create an account.')
-      privacyBox.focus()
+
+      if (privacyBox instanceof HTMLInputElement) {
+        privacyBox.focus()
+      }
+
       return
     }
 
@@ -49,13 +54,17 @@ function Register() {
       const redirectUrl = new URL(
         `${import.meta.env.BASE_URL}get-started`,
         window.location.origin,
-      ).href
+      )
+
+      if (destination !== DEFAULT_CUSTOMER_DESTINATION) {
+        redirectUrl.searchParams.set('next', destination)
+      }
 
       const { error: signUpError } = await supabase.auth.signInWithOtp({
         email: cleanEmail,
         options: {
           shouldCreateUser: true,
-          emailRedirectTo: redirectUrl,
+          emailRedirectTo: redirectUrl.href,
           // Read by the profile trigger when the account is completed.
           data: { marketing_sms_opt_in: marketingOptIn },
         },
@@ -93,6 +102,7 @@ function Register() {
             onClick={() => {
               setSentEmail('')
               setError('')
+              setMarketingOptIn(false)
             }}
           >
             Use a different email
@@ -139,7 +149,13 @@ function Register() {
           <fieldset>
             <legend>Privacy</legend>
             <div className="checkbox-field">
-              <input id="privacyNotice" name="privacyNotice" type="checkbox" required />
+              <input
+                id="privacyNotice"
+                name="privacyNotice"
+                type="checkbox"
+                disabled={loading}
+                required
+              />
               <label htmlFor="privacyNotice">
                 I have read the <Link to="/privacy" target="_blank" rel="noreferrer">privacy notice</Link> and agree that Avatar uses my details to deliver my orders.
               </label>
@@ -150,6 +166,7 @@ function Register() {
                 name="marketingSms"
                 type="checkbox"
                 checked={marketingOptIn}
+                disabled={loading}
                 onChange={(event) => setMarketingOptIn(event.target.checked)}
               />
               <label htmlFor="marketingSms">Text me offers once I add a phone number (optional). You can turn this off any time in Settings.</label>

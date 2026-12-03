@@ -1,0 +1,48 @@
+gawan ng user stories mga revision 
+
+More minor updates and additions
+✔️- 8-15 characters password max characters 
+✔️- forgot password link 
+✔️	- forgot password page 
+✔️	- send reset link thru email 
+✔️	- reset password page 
+✔️	- actually use the new password 
+✔️	- show password 
+✔️		- show password on login, and registration 
+✔️- only email/number when registering an account 
+✔️	- make the registration only use email first then send validation email to it 
+✔️	- create GetStarted.tsx page 
+✔️	- clicking the verification link sends user to the getstarted page
+✔️	- get started page will display the final step to registration (fname, lname, password) 
+✔️- Account verification after registration
+✔️- Login and Registration placeholders
+- Products details will be updated
+- customer should be able to change address on checkout
+- Drop off and pick up 
+- Selecting Payment type
+- Terms and condition 
+- revise the adding of employees page
+	
+
+
+more major updates
+- Web app into Mobile App
+- web app responsiveness from different platforms
+- The project will become a start up (food panda but for water delivery only)
+- Delivery fee computation
+- Make the UI better
+- magiging start up 
+
+
+accounts:
+admin:admin@gmail.com
+pw: adminadmin
+
+customer: jeremiahjyb@gmail.com
+pw: miahsfirstPC
+
+customer: jeremiah.san.14@gmail.com
+pw: aA1!123123
+
+customer: honkaimihoyo1@gmail.com
+pw: Abcdef1!

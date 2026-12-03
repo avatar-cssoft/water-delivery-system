@@ -1,6 +1,6 @@
 
 import { useEffect, useState, type FormEvent } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useLocation } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
 import { LIMITS, validateName } from '../../lib/validation/register'
 import { validateNewPassword } from '../../lib/validation/password'
@@ -8,9 +8,11 @@ import PasswordRules from '../../components/PasswordRules'
 import PasswordToggle from '../../components/PasswordToggle'
 import { FieldError } from '../../components/Feedback'
 import { describePasswordUpdateError } from '../../lib/authErrors'
+import { customerLoginDestination, appPath } from '../../lib/navigation'
 
 function GetStarted() {
   const navigate = useNavigate()
+  const destination = customerLoginDestination(useLocation().search)
 
   const [email, setEmail] = useState('')
   const [firstName, setFirstName] = useState('')
@@ -72,7 +74,7 @@ function GetStarted() {
             profile.role === 'customer' ||
             profile.role === 'user'
           ) {
-            navigate('/customerHome', { replace: true })
+            navigate(destination, { replace: true })
           } else {
             setError('Your account role is not recognized.')
           }
@@ -97,7 +99,7 @@ function GetStarted() {
     return () => {
       active = false
     }
-  }, [navigate])
+  }, [navigate, destination])
 
   const handleCompleteSignup = async (
     e: FormEvent<HTMLFormElement>,
@@ -149,7 +151,7 @@ function GetStarted() {
       // the newly created customer profile.
       window.location.replace(
         new URL(
-          `${import.meta.env.BASE_URL}customerHome`,
+          appPath(destination),
           window.location.origin,
         ).href,
       )

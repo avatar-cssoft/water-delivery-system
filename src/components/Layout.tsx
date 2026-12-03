@@ -60,20 +60,27 @@ export default function Layout() {
 
   // ROLE-BASED NAVIGATION
 
-  const signedIn = role !== 'checking' && role !== 'guest'
+  const restricted =
+  role === 'incomplete' ||
+  role === 'unverified' ||
+  role === 'error'
+
+const signedIn = role !== 'checking' && role !== 'guest'
   // The cart lives in localStorage, so guests can fill it before logging in.
   const showCart = role === 'guest' || role === 'customer'
   // Guests, customers and a role that's still loading browse stations.
   const shopping = role === 'checking' || showCart
   // Staff and admins get their own dashboard as Home; the shop is for customers.
   const homePath =
-    role === 'admin'
-      ? '/admin'
-      : role === 'employee'
-        ? department === 'Delivery'
-          ? '/driver'
-          : '/employee'
-        : '/'
+    role === 'incomplete'
+      ? '/get-started'
+      : role === 'admin'
+        ? '/admin'
+        : role === 'employee'
+          ? department === 'Delivery'
+            ? '/driver'
+            : '/employee'
+          : '/'
 
   const link = (to: string, label: string, icon: ReactNode, end = false) => (
     <NavLink to={to} end={end}>
@@ -93,24 +100,44 @@ export default function Layout() {
           </Link>
           <div className="nav-links">
             {/* A bottom tab bar on phones, inline links on wider screens. */}
+
             <div className="nav-links nav-tabs">
-              {shopping ? <>
-                {/* Guests have the landing page at /, so their station list lives at /stations. */}
-                {role === 'guest'
-                  ? link('/stations', 'Stations', ICONS.stations)
-                  : link('/', 'Stations', ICONS.stations, true)}
-                {role !== 'checking' && link('/orders', 'My orders', ICONS.orders)}
-                {role === 'customer' && link('/account', 'Account', ICONS.account)}
-                {role === 'guest' && link('/login', 'Log in', ICONS.login)}
-                {role === 'guest' && link('/register', 'Register', ICONS.register)}
-                {link('/settings', 'Settings', ICONS.settings)}
-              </> : <>
-                {link(homePath, 'Home', ICONS.home, true)}
-                {link('/account', 'Account', ICONS.account, true)}
-                {link('/settings', 'Settings', ICONS.settings)}
-              </>}
+              {restricted ? (
+                <>
+                  {role === 'incomplete' &&
+                    link('/get-started', 'Complete account', ICONS.register)}
+                </>
+              ) : shopping ? (
+                <>
+                  {/* Guests have the landing page at /, so their station list lives at /stations. */}
+                  {role === 'guest'
+                    ? link('/stations', 'Stations', ICONS.stations)
+                    : link('/', 'Stations', ICONS.stations, true)}
+
+                  {role !== 'checking' &&
+                    link('/orders', 'My orders', ICONS.orders)}
+
+                  {role === 'customer' &&
+                    link('/account', 'Account', ICONS.account)}
+
+                  {role === 'guest' &&
+                    link('/login', 'Log in', ICONS.login)}
+
+                  {role === 'guest' &&
+                    link('/register', 'Register', ICONS.register)}
+
+                  {link('/settings', 'Settings', ICONS.settings)}
+                </>
+              ) : (
+                <>
+                  {link(homePath, 'Home', ICONS.home, true)}
+                  {link('/account', 'Account', ICONS.account, true)}
+                  {link('/settings', 'Settings', ICONS.settings)}
+                </>
+              )}
             </div>
-            {signedIn && (
+
+            {signedIn && role !== 'error' && role !== 'unverified' && (
               <button className="nav-logout" type="button" onClick={handleLogout}>
                 Logout
               </button>
@@ -146,13 +173,15 @@ export default function Layout() {
       <footer className="site-footer">
         <div className="site-footer-content">
           <span>© {new Date().getFullYear()} Avatar</span>
-          <nav aria-label="Footer">
-            <NavLink to={homePath}>Home</NavLink>
-            {shopping && <NavLink to="/catalog">Products</NavLink>}
-            <NavLink to="/settings">Settings</NavLink>
-            <NavLink to="/help">Help</NavLink>
-            <NavLink to="/privacy">Privacy</NavLink>
-          </nav>
+          {!restricted && (
+            <nav aria-label="Footer">
+              <NavLink to={homePath}>Home</NavLink>
+              {shopping && <NavLink to="/catalog">Products</NavLink>}
+              <NavLink to="/settings">Settings</NavLink>
+              <NavLink to="/help">Help</NavLink>
+              <NavLink to="/privacy">Privacy</NavLink>
+            </nav>
+          )}
         </div>
       </footer>
     </div>
