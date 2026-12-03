@@ -127,7 +127,7 @@ begin
     alter table public.orders add constraint orders_status_valid
       check (status in (
         'pending', 'preparing', 'out_for_delivery', 'delivered', 'cancelled',
-        'canceled', 'confirmed', 'processing', 'in_progress', 'completed'
+        'canceled', 'failed', 'confirmed', 'processing', 'in_progress', 'completed'
       )) not valid;
   end if;
 end;
