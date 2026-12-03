@@ -1,0 +1,248 @@
+.platform-admin-layout {
+  display: grid;
+  grid-template-columns: 15rem minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-5);
+  width: 100%;
+}
+
+/* Sidebar */
+
+.platform-admin-sidebar {
+  position: sticky;
+  top: var(--space-4);
+  display: flex;
+  flex-direction: column;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  overflow: hidden;
+}
+
+.platform-admin-sidebar-heading {
+  padding: var(--space-5);
+  border-bottom: 1px solid var(--rule);
+}
+
+.platform-admin-sidebar-heading > span {
+  color: var(--muted);
+  font-size: var(--fs-1);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.platform-admin-sidebar-heading h2 {
+  color: var(--text);
+  font-family: var(--font-display);
+  font-size: var(--fs-4);
+  margin: var(--space-2) 0;
+}
+
+.platform-admin-sidebar-heading p {
+  color: var(--muted);
+  font-size: var(--fs-1);
+  margin: 0;
+}
+
+/* Navigation */
+
+.platform-admin-navigation {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-3);
+}
+
+.platform-admin-nav-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--tap);
+  box-sizing: border-box;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius);
+  color: var(--muted);
+  font-size: var(--fs-2);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.platform-admin-nav-item svg {
+  flex-shrink: 0;
+}
+
+.platform-admin-navigation a {
+  color: var(--muted);
+  text-decoration: none;
+}
+
+.platform-admin-navigation a:hover {
+  background: var(--surface);
+  color: var(--accent);
+}
+
+.platform-admin-navigation a.active {
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.platform-admin-nav-item.is-unavailable {
+  opacity: 0.7;
+  cursor: default;
+}
+
+.platform-admin-nav-item small {
+  margin-left: auto;
+  font-size: 0.625rem;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.platform-admin-sidebar-footer {
+  padding: var(--space-4);
+  border-top: 1px solid var(--rule);
+  color: var(--muted);
+  font-size: var(--fs-1);
+  text-align: center;
+}
+
+/* Main content */
+
+.platform-admin-content {
+  min-width: 0;
+}
+
+.platform-admin-content .admin-dashboard {
+  padding-top: 0;
+}
+
+/* Tablet and mobile */
+
+@media (max-width: 60rem) {
+  .platform-admin-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .platform-admin-sidebar {
+    position: static;
+  }
+
+  .platform-admin-navigation {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .platform-admin-sidebar-footer {
+    display: none;
+  }
+}
+
+@media (max-width: 30rem) {
+  .platform-admin-navigation {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Expanded Platform Admin workspace */
+
+.admin-workspace .main {
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  padding: 0;
+  background: var(--bg);
+  border: none;
+  border-radius: 0;
+}
+
+.admin-workspace .main > .platform-admin-layout {
+  display: grid;
+  grid-template-columns: 17rem minmax(0, 1fr);
+  align-items: stretch;
+  gap: 0;
+  width: 100%;
+  min-height: calc(100dvh - 4.5rem);
+  margin: 0;
+  padding: 0;
+  background: var(--bg);
+  border: none;
+  border-radius: 0;
+  box-sizing: border-box;
+}
+
+/* Full-height administration sidebar */
+
+.admin-workspace .platform-admin-sidebar {
+  position: sticky;
+  top: 0;
+  align-self: start;
+  min-height: calc(100dvh - 4.5rem);
+  box-sizing: border-box;
+  border: none;
+  border-right: 1px solid var(--border);
+  border-radius: 0;
+}
+
+.admin-workspace .platform-admin-sidebar-heading {
+  padding: var(--space-6) var(--space-5);
+}
+
+.admin-workspace .platform-admin-navigation {
+  padding: var(--space-4);
+  gap: var(--space-2);
+}
+
+.admin-workspace .platform-admin-sidebar-footer {
+  margin-top: auto;
+}
+
+.admin-workspace .platform-admin-nav-item.is-unavailable {
+  opacity: 1;
+}
+
+/* Main administration content */
+
+.admin-workspace .platform-admin-content {
+  padding: var(--space-5);
+  box-sizing: border-box;
+  min-width: 0;
+  background: var(--bg);
+}
+
+.admin-workspace .platform-admin-content .admin-dashboard {
+  max-width: none;
+  padding: 0;
+  margin: 0;
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+/* Responsive administration workspace */
+
+@media (max-width: 60rem) {
+  .admin-workspace .main > .platform-admin-layout {
+    grid-template-columns: minmax(0, 1fr);
+    min-height: auto;
+  }
+
+  .admin-workspace .platform-admin-sidebar {
+    position: static;
+    min-height: auto;
+    border-right: none;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .admin-workspace .platform-admin-content {
+    padding: var(--space-5);
+  }
+}
+
+@media (max-width: 48rem) {
+  .admin-workspace .platform-admin-content {
+    padding: var(--space-4);
+  }
+}

@@ -34,6 +34,7 @@ import UserAccounts from './pages/users/UserAccount'
 import Settings from './pages/Settings'
 import Accessibility from './pages/Accessibility'
 import Privacy from './pages/Privacy'
+import PlatformAdminLayout from './pages/admin/PlatformAdminLayout'
 import Help from './pages/Help'
 
 // Admin imports
@@ -350,55 +351,25 @@ function RoutesWithBoundary() {
             }
           />
 
-          {/* Admin routes */}
+          {/* Platform Admin workspace. RequireRole guards every admin route;
+              PlatformAdminLayout also checks the role as a second line. */}
           <Route
             path="admin"
             element={
               <RequireRole allow={['admin']}>
-                <Admin />
+                <PlatformAdminLayout />
               </RequireRole>
             }
-          />
-          <Route
-            path="admin/orders"
-            element={
-              <RequireRole allow={['admin']}>
-                <AdminOrders />
-              </RequireRole>
-            }
-          />
-          <Route
-            path="admin/products"
-            element={
-              <RequireRole allow={['admin']}>
-                <Products />
-              </RequireRole>
-            }
-          />
-          <Route
-            path="admin/employees"
-            element={
-              <RequireRole allow={['admin']}>
-                <Employee />
-              </RequireRole>
-            }
-          />
-          <Route
-            path="admin/employees/add"
-            element={
-              <RequireRole allow={['admin']}>
-                <AddEmployee />
-              </RequireRole>
-            }
-          />
-          <Route
-            path="admin/employees/edit"
-            element={
-              <RequireRole allow={['admin']}>
-                <EditEmployee />
-              </RequireRole>
-            }
-          />
+          >
+            <Route index element={<Admin />} />
+            <Route path="orders" element={<AdminOrders />} />
+
+            {/* Legacy management routes, kept during the migration */}
+            <Route path="products" element={<Products />} />
+            <Route path="employees" element={<Employee />} />
+            <Route path="employees/add" element={<AddEmployee />} />
+            <Route path="employees/edit" element={<EditEmployee />} />
+          </Route>
 
           {/* Redirect older paths */}
           <Route

@@ -13,6 +13,9 @@ import type { CurrentAccountState } from './lib/api/auth'
 import App from './App'
 
 const getProducts = vi.fn<() => Promise<Product[]>>()
+const getCurrentUserRole = vi.fn<
+  () => Promise<string | null>
+>()
 const getCurrentUserProfile = vi.fn<
   () => Promise<{ role: string; department: string | null } | null>
 >()
@@ -27,7 +30,7 @@ const { getUser, getProfile, signInWithOtp } = vi.hoisted(() => ({
 
 vi.mock('./lib/api/auth', () => ({
   getCurrentUserProfile: () => getCurrentUserProfile(),
-  getCurrentUserRole: () => Promise.resolve('employee'),
+  getCurrentUserRole: () => getCurrentUserRole(),
   getCurrentAccountState: () => getCurrentAccountState(),
 }))
 
@@ -117,6 +120,8 @@ beforeEach(() => {
   getCurrentUserProfile.mockReset()
   getCurrentAccountState.mockReset()
   setProfile(null)
+  getCurrentUserRole.mockReset()
+  getCurrentUserRole.mockResolvedValue('employee')
   getUser.mockReset()
   getUser.mockResolvedValue({ data: { user: null }, error: null })
   getProfile.mockReset()
@@ -179,7 +184,130 @@ describe('App routes (signed-out guest)', () => {
     renderAt(path)
     expect(mainNav()).toBeInTheDocument()
     expect(footerNav()).toBeInTheDocument()
-    expect(await screen.findByRole('heading', { name: heading })).toBeInTheDocument()
+    expect(
+      await screen.findByRole('heading', { name: heading }),
+    ).toBeInTheDocument()
+  })
+
+  it.each([
+    '/admin',
+    '/admin/products',
+    '/admin/orders',
+    '/admin/employees',
+    '/admin/employees/add',
+    '/admin/employees/edit',
+  ])('redirects guests from %s to login', async (path) => {
+    renderAt(path)
+
+    expect(
+      await screen.findByRole('heading', { name: 'Log in' }),
+    ).toBeInTheDocument()
+
+    expect(window.location.pathname).toBe('/login')
+
+    expect(mainNav()).toBeInTheDocument()
+    expect(footerNav()).toBeInTheDocument()
+
+    expect(
+      screen.queryByRole('navigation', {
+        name: 'Platform administration',
+      }),
+    ).not.toBeInTheDocument()
+  })
+
+  it.each([
+    'user',
+    'customer',
+    'employee',
+    'rider',
+  ])('prevents a signed-in %s from accessing admin products', async (role) => {
+    setProfile(role)
+
+    renderAt('/admin/products')
+
+    await waitFor(() => {
+      expect(window.location.pathname).not.toMatch(/^\/admin(?:\/|$)/)
+    })
+
+    expect(
+      screen.queryByRole('navigation', {
+        name: 'Platform administration',
+      }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('allows an administrator to access the platform overview', async () => {
+    setProfile('admin')
+    getCurrentUserRole.mockResolvedValue('admin')
+
+    getUser.mockResolvedValue({
+      data: { user: { id: 'admin-id' } },
+      error: null,
+    })
+
+    getProfile.mockResolvedValue({
+      data: {
+        first_name: 'Test',
+        last_name: 'Admin',
+        role: 'admin',
+      },
+      error: null,
+    })
+
+    renderAt('/admin')
+
+    expect(
+      await screen.findByRole('heading', {
+        name: 'Platform Overview',
+      }),
+    ).toBeInTheDocument()
+
+    expect(
+      screen.getByText('Welcome back, Test Admin!'),
+    ).toBeInTheDocument()
+
+    expect(
+      screen.getByRole('navigation', {
+        name: 'Platform administration',
+      }),
+    ).toBeInTheDocument()
+
+    expect(window.location.pathname).toBe('/admin')
+  })
+
+  it('allows an administrator to access admin products', async () => {
+    setProfile('admin')
+    getCurrentUserRole.mockResolvedValue('admin')
+
+    getUser.mockResolvedValue({
+      data: { user: { id: 'admin-id' } },
+      error: null,
+    })
+
+    getProfile.mockResolvedValue({
+      data: {
+        first_name: 'Test',
+        last_name: 'Admin',
+        role: 'admin',
+      },
+      error: null,
+    })
+
+    renderAt('/admin/products')
+
+    expect(
+      await screen.findByRole('heading', {
+        name: 'Products',
+      }),
+    ).toBeInTheDocument()
+
+    expect(
+      screen.getByRole('navigation', {
+        name: 'Platform administration',
+      }),
+    ).toBeInTheDocument()
+
+    expect(window.location.pathname).toBe('/admin/products')
   })
 
   it('keeps the typed password when toggling visibility during checkout login', async () => {
