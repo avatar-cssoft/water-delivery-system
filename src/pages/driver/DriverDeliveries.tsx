@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '../../lib/supabase'
+import { isMissingFunction } from '../../lib/supabaseErrors'
 
 import DeliveryMap from '../../components/DeliveryMap'
 import { deliveryPoint, directionsUrl } from '../../lib/deliveryMap'
@@ -23,7 +24,8 @@ type Order = {
 
   id: number
   order_reference: string | null
-  user_id: string
+  // Not returned by get_rider_orders; nothing on this page needs it.
+  user_id?: string
   recipient_name?: string | null
   customer_name?: string
   order_date: string | null
@@ -154,16 +156,29 @@ export default function DriverDeliveries() {
         let orders: Order[] = []
 
         if (deliveries.length > 0) {
-          const { data: orderData, error: ordersError } = await supabase
-            .from('orders')
-            .select('*')
-            .in(
-              'id',
-              deliveries.map((delivery) => delivery.order_id),
-            )
+          // get_rider_orders returns only the columns this page renders, with the
+          // customer reduced to a first name.
+          const { data: riderOrders, error: riderOrdersError } =
+            await supabase.rpc('get_rider_orders')
 
-          if (ordersError) throw ordersError
-          orders = (orderData ?? []) as Order[]
+          if (!riderOrdersError) {
+            orders = (riderOrders ?? []) as Order[]
+          } else if (isMissingFunction(riderOrdersError)) {
+            // TODO: remove this fallback once migration 20261203130000 is applied
+            // everywhere. It reads full order rows (user_id, payment fields).
+            const { data: orderData, error: ordersError } = await supabase
+              .from('orders')
+              .select('*')
+              .in(
+                'id',
+                deliveries.map((delivery) => delivery.order_id),
+              )
+
+            if (ordersError) throw ordersError
+            orders = (orderData ?? []) as Order[]
+          } else {
+            throw riderOrdersError
+          }
         }
 
         if (!cancelled) {
@@ -177,7 +192,8 @@ export default function DriverDeliveries() {
                   ? {
                       ...order,
                       // Riders see a first name only, never a surname or a personal number.
-                      customer_name: firstName(order.recipient_name),
+                      customer_name:
+                        order.customer_name ?? firstName(order.recipient_name),
                     }
                   : undefined,
               }
