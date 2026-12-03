@@ -162,7 +162,7 @@ describe('Admin order assignment', () => {
     renderAtOrders()
 
     expect(
-      await screen.findByRole('heading', { name: 'Assign Orders to Riders' }),
+      await screen.findByRole('heading', { name: 'Orders' }),
     ).toBeInTheDocument()
     expect(screen.getByText('1 Delivery Road')).toBeInTheDocument()
     expect(screen.getByText('2 Water Street')).toBeInTheDocument()
@@ -177,7 +177,7 @@ describe('Admin order assignment', () => {
   it('opens a searchable picker with riders listed by their complete available names', async () => {
     renderAtOrders()
 
-    const orderRow = (await screen.findByRole('cell', { name: '#21' })).closest(
+    const orderRow = (await screen.findByText('#21')).closest(
       'tr',
     )!
     fireEvent.click(within(orderRow).getByRole('button', { name: 'Assign' }))
@@ -199,7 +199,7 @@ describe('Admin order assignment', () => {
     }))
     renderAtOrders()
 
-    const orderRow = (await screen.findByRole('cell', { name: '#21' })).closest(
+    const orderRow = (await screen.findByText('#21')).closest(
       'tr',
     )!
     fireEvent.click(within(orderRow).getByRole('button', { name: 'Assign' }))
@@ -230,7 +230,7 @@ describe('Admin order assignment', () => {
   it('renders the assignment picker as a fixed page overlay and closes it on outside interaction', async () => {
     renderAtOrders()
 
-    const orderRow = (await screen.findByRole('cell', { name: '#21' })).closest(
+    const orderRow = (await screen.findByText('#21')).closest(
       'tr',
     )!
     fireEvent.click(within(orderRow).getByRole('button', { name: 'Assign' }))
@@ -255,7 +255,7 @@ describe('Admin order assignment', () => {
   it('keeps the picker beside an assignment button near the bottom of the viewport', async () => {
     renderAtOrders()
 
-    const orderRow = (await screen.findByRole('cell', { name: '#21' })).closest(
+    const orderRow = (await screen.findByText('#21')).closest(
       'tr',
     )!
     const assignButton = within(orderRow).getByRole('button', { name: 'Assign' })
@@ -282,7 +282,7 @@ describe('Admin order assignment', () => {
   it('assigns an unassigned order to the selected rider', async () => {
     renderAtOrders()
 
-    const orderRow = (await screen.findByRole('cell', { name: '#21' })).closest(
+    const orderRow = (await screen.findByText('#21')).closest(
       'tr',
     )!
     fireEvent.click(within(orderRow).getByRole('button', { name: 'Assign' }))
@@ -311,7 +311,7 @@ describe('Admin order assignment', () => {
 
     renderAtOrders()
 
-    const orderRow = (await screen.findByRole('cell', { name: '#21' })).closest(
+    const orderRow = (await screen.findByText('#21')).closest(
       'tr',
     )!
     expect(within(orderRow).getByText('Driver, R. M.')).toBeInTheDocument()
@@ -343,7 +343,7 @@ describe('Admin order assignment', () => {
 
     renderAtOrders()
 
-    const orderRow = (await screen.findByRole('cell', { name: '#21' })).closest(
+    const orderRow = (await screen.findByText('#21')).closest(
       'tr',
     )!
     fireEvent.click(within(orderRow).getByRole('button', { name: 'Assign' }))
@@ -371,7 +371,7 @@ describe('Admin order assignment', () => {
 
     renderAtOrders()
 
-    const orderRow = (await screen.findByRole('cell', { name: '#21' })).closest(
+    const orderRow = (await screen.findByText('#21')).closest(
       'tr',
     )!
     fireEvent.click(
@@ -390,5 +390,35 @@ describe('Admin order assignment', () => {
       status: 'unassigned',
     })
     expect(within(orderRow).getByText('Unassigned')).toBeInTheDocument()
+  })
+
+  it('shows status tabs with counts and filters the list', async () => {
+    renderAtOrders()
+
+    await screen.findByText('#21')
+    const group = screen.getByRole('group', { name: 'Filter by status' })
+    expect(within(group).getByRole('radio', { name: /^All\s*2$/ })).toBeChecked()
+    expect(within(group).getByRole('radio', { name: /^Pending\s*1$/ })).toBeInTheDocument()
+    expect(within(group).getByRole('radio', { name: /^Preparing\s*1$/ })).toBeInTheDocument()
+    expect(within(group).getByRole('radio', { name: /^Delivered\s*0$/ })).toBeInTheDocument()
+
+    fireEvent.click(within(group).getByRole('radio', { name: /^Preparing/ }))
+    expect(screen.queryByText('#21')).not.toBeInTheDocument()
+    expect(screen.getByText('#22')).toBeInTheDocument()
+    expect(screen.getByText('Showing 1 of 1 orders.')).toBeInTheDocument()
+  })
+
+  it('keeps Delete out of the row and behind Details with an inline confirm', async () => {
+    renderAtOrders()
+
+    const orderRow = (await screen.findByText('#21')).closest('tr')!
+    expect(within(orderRow).queryByRole('button', { name: /delete/i })).not.toBeInTheDocument()
+
+    fireEvent.click(within(orderRow).getByRole('button', { name: 'Show details for order #21' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Delete order' }))
+    const confirm = screen.getByRole('group', { name: 'Delete order #21' })
+    expect(within(confirm).getByRole('button', { name: 'Yes, delete' })).toBeInTheDocument()
+    fireEvent.click(within(confirm).getByRole('button', { name: 'Keep order' }))
+    expect(screen.getByRole('button', { name: 'Delete order' })).toBeInTheDocument()
   })
 })

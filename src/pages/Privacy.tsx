@@ -1,8 +1,9 @@
 import { Link } from 'react-router-dom'
+import { primaryStation } from '../lib/stations'
 
-// The Data Protection Officer's details are not filled in yet. Replace this with the
-// station's real DPO contact before launch (Data Privacy Act of 2012, RA 10173).
-const DPO_CONTACT = 'TODO: name and email of the Data Protection Officer'
+// The Data Protection Officer's name and email come from VITE_DPO_CONTACT (see .env.example).
+// While it is unset, the notice points readers to the station instead of showing a placeholder.
+const DPO_CONTACT = import.meta.env.VITE_DPO_CONTACT?.trim() || undefined
 
 export default function Privacy() {
   return (
@@ -62,8 +63,15 @@ export default function Privacy() {
       </section>
 
       <section className="stack" aria-labelledby="privacy-contact">
-        <h2 id="privacy-contact">Contact the Data Protection Officer</h2>
-        <p>{DPO_CONTACT}</p>
+        <h2 id="privacy-contact">{DPO_CONTACT ? 'Contact the Data Protection Officer' : 'Questions about your data'}</h2>
+        {DPO_CONTACT ? (
+          <p>{DPO_CONTACT}</p>
+        ) : (
+          <p>
+            To ask about your information or use any of these rights, contact the station
+            {primaryStation.phone ? <> at <a href={`tel:${primaryStation.phone}`}>{primaryStation.phone}</a></> : ''}.
+          </p>
+        )}
         <p>
           If you believe your data was misused, you may also complain to the National Privacy
           Commission.

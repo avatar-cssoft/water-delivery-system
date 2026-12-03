@@ -6,7 +6,8 @@ import { getCart, saveCart } from '../../lib/cart'
 import { customerLoginDestination } from '../../lib/navigation'
 import Checkout from './Checkout'
 
-const { getUser, getProfile, placeOrder } = vi.hoisted(() => ({
+const { getUser, getProfile, placeOrder, addressRows } = vi.hoisted(() => ({
+  addressRows: { current: [] as unknown[] },
   getUser: vi.fn(),
   getProfile: vi.fn(),
   placeOrder: vi.fn(),
@@ -23,7 +24,7 @@ vi.mock('../../lib/supabase', () => ({
     from: (table: string) => ({
       select: () => ({
         eq: () => table === 'addresses'
-          ? Promise.resolve({ data: [], error: null })
+          ? Promise.resolve({ data: addressRows.current, error: null })
           : { single: getProfile },
       }),
     }),
@@ -44,7 +45,7 @@ const product: Product = {
 const savedAddress = '12 Session Road, Baguio City'
 
 function addressBox() {
-  return screen.getByLabelText('Delivery Address')
+  return screen.getByLabelText('Delivery address')
 }
 
 function chooseBarangay(value = 'Irisan') {
@@ -65,6 +66,7 @@ function renderCheckout() {
 
 beforeEach(() => {
   localStorage.clear()
+  addressRows.current = []
   sessionStorage.clear()
   saveCart([{ product, quantity: 2 }])
   getUser.mockReset()
@@ -89,7 +91,7 @@ describe('Checkout delivery address', () => {
     getProfile.mockReturnValue(new Promise((resolve) => (resolveProfile = resolve)))
 
     renderCheckout()
-    fireEvent.change(await screen.findByLabelText('Delivery Address'), { target: { value: 'Office, Magsaysay Ave' } })
+    fireEvent.change(await screen.findByLabelText('Delivery address'), { target: { value: 'Office, Magsaysay Ave' } })
     await vi.waitFor(() => expect(getProfile).toHaveBeenCalled())
     await act(async () => {
       resolveProfile({ data: { address: savedAddress }, error: null })
@@ -106,7 +108,7 @@ describe('Checkout delivery address', () => {
     renderCheckout()
     expect(await screen.findByRole('link', { name: 'Log in to check out' }))
       .toHaveAttribute('href', '/login?next=%2Fcheckout')
-    expect(screen.queryByLabelText('Delivery Address')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Delivery address')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /^Place order/ })).not.toBeInTheDocument()
     expect(getCart()).toHaveLength(1)
     expect(getProfile).not.toHaveBeenCalled()
@@ -179,7 +181,7 @@ describe('Checkout confirmation', () => {
     await waitFor(() =>
       expect(screen.getByRole('heading', { name: 'Order placed' })).toHaveFocus(),
     )
-    expect(screen.queryByLabelText('Delivery Address')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Delivery address')).not.toBeInTheDocument()
     expect(screen.getByRole('textbox', { name: 'Order reference number' }))
       .toHaveValue('ORD-123')
     expect(screen.getByRole('textbox', { name: 'Order reference number' }))
@@ -387,5 +389,68 @@ describe('Checkout fees, coverage and payment', () => {
     const stored = JSON.parse(sessionStorage.getItem('water_delivery_checkout_u1') ?? 'null')
     expect(stored.id).toBe(placeOrder.mock.calls[0][1].request_id)
     first.unmount()
+  })
+})
+
+describe('Checkout saved address and remembered payment', () => {
+  const home = {
+    id: 'a1', user_id: 'u1', recipient_name: 'Ana Cruz', phone: '0917', label: 'Home',
+    address_line: '12 Session Road', barangay: 'Irisan', city: 'Baguio City', province: 'Benguet',
+    postal_code: null, is_default: true, created_at: '2026-01-01', delivery_instructions: 'Blue gate',
+    delivery_latitude: 16.41, delivery_longitude: 120.59,
+  }
+
+  it('shows a chosen saved address as a summary and opens its fields on request', async () => {
+    addressRows.current = [home]
+    renderCheckout()
+    expect(await screen.findByRole('button', { name: 'Edit this address' })).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.queryByLabelText('Delivery address')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Barangay')).not.toBeInTheDocument()
+    expect(screen.getByLabelText('Floors up from the ground')).toHaveValue(0)
+    expect(screen.getByText('Blue gate')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Edit this address' }))
+    expect(screen.getByLabelText('Barangay')).toHaveValue('Irisan')
+    fireEvent.click(screen.getByRole('radio', { name: /Enter an address/ }))
+    expect(screen.getByLabelText('Delivery address')).toBeInTheDocument()
+  })
+
+  it('places an order from the collapsed summary', async () => {
+    addressRows.current = [home]
+    renderCheckout()
+    await screen.findByRole('button', { name: 'Edit this address' })
+    fireEvent.click(screen.getByRole('button', { name: /^Place order/ }))
+    await screen.findByRole('heading', { name: 'Order placed' })
+    expect(placeOrder).toHaveBeenCalledWith('place_customer_order', expect.objectContaining({
+      delivery_barangay: 'Irisan', instructions: 'Blue gate',
+    }))
+  })
+
+  it('keeps the floors field visible with a saved address and sends the confirmed floors', async () => {
+    addressRows.current = [home]
+    renderCheckout()
+    await screen.findByRole('button', { name: 'Edit this address' })
+    fireEvent.change(screen.getByLabelText('Floors up from the ground'), { target: { value: '3' } })
+    fireEvent.click(screen.getByRole('button', { name: /^Place order/ }))
+    await screen.findByRole('heading', { name: 'Order placed' })
+    expect(placeOrder).toHaveBeenCalledWith('place_customer_order', expect.objectContaining({ delivery_floors: 3 }))
+  })
+
+  it('preselects the last payment method and still lets the customer change it', async () => {
+    localStorage.setItem('water_delivery_last_payment_u1', 'gcash')
+    renderCheckout()
+    await screen.findByDisplayValue(savedAddress)
+    expect(screen.getByRole('radio', { name: /GCash/ })).toBeChecked()
+    fireEvent.click(screen.getByRole('radio', { name: /Cash on delivery/ }))
+    expect(screen.getByRole('radio', { name: /Cash on delivery/ })).toBeChecked()
+  })
+
+  it('remembers the payment method after an order', async () => {
+    renderCheckout()
+    await screen.findByDisplayValue(savedAddress)
+    fireEvent.click(screen.getByRole('radio', { name: /Maya/ }))
+    chooseBarangay()
+    fireEvent.click(screen.getByRole('button', { name: /^Place order/ }))
+    await screen.findByRole('heading', { name: 'Order placed' })
+    expect(localStorage.getItem('water_delivery_last_payment_u1')).toBe('maya')
   })
 })

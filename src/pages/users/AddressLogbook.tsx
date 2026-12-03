@@ -43,6 +43,8 @@ const initialForm = {
 
 function AddressLogbook() {
   const [loading, setLoading] = useState(true)
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null)
+  const [notice, setNotice] = useState('')
   const [signedIn, setSignedIn] = useState(false)
   const [userId, setUserId] = useState('')
   const [point, setPoint] = useState<Point | null>(null)
@@ -250,11 +252,8 @@ function AddressLogbook() {
 
   // Delete address
   const handleDelete = async (id: string) => {
-    if (!window.confirm('Are you sure you want to delete this address?')) {
-      return
-    }
-
     setError('')
+    setNotice('')
 
     const { error: deleteError } = await supabase
       .from('addresses')
@@ -267,7 +266,15 @@ function AddressLogbook() {
       return
     }
 
+    setConfirmDeleteId(null)
+    setNotice('Address deleted.')
     reloadAddresses()
+  }
+
+  // Back to the Delete button that opened the question, so keyboard users keep their place.
+  const cancelDelete = (id: string) => {
+    setConfirmDeleteId(null)
+    window.setTimeout(() => document.getElementById(`delete-address-${id}`)?.focus(), 0)
   }
 
   // Set default address
@@ -314,12 +321,12 @@ function AddressLogbook() {
   if (!signedIn) {
     return (
       <main className="page page-column stack">
-        <h1>Address Logbook</h1>
+        <h1>Address logbook</h1>
         <div className="empty-state">
           <Stamp state="slot" size={96} />
           {error
             ? <p role="alert">{error}</p>
-            : <p>You must sign in to access the Address Logbook.</p>}
+            : <p>You must sign in to access the address logbook.</p>}
           <Link className="btn" to="/login">
             Log in
           </Link>
@@ -335,7 +342,7 @@ function AddressLogbook() {
       <div className="address-card-header">
         <div>
           <h1>
-            Address Logbook
+            Address logbook
           </h1>
           <p>
             Manage your saved delivery addresses.
@@ -351,12 +358,13 @@ function AddressLogbook() {
           } : handleAdd}
           className={showForm ? 'btn btn-secondary' : 'btn'}
         >
-          {showForm ? 'Cancel' : <><PlusIcon /> Add Address</>}
+          {showForm ? 'Cancel' : <><PlusIcon /> Add address</>}
         </button>
       </div>
 
       {/* Error Message */}
       {error && <ErrorCard message={error} />}
+      <div role="status">{notice && <p className="notice notice-success">{notice}</p>}</div>
 
       {/* Add / Edit Address Form */}
       {showForm && (
@@ -365,14 +373,15 @@ function AddressLogbook() {
           className="form-card"
         >
           <h2 className="m-0">
-            {editingId ? 'Edit Delivery Address' : 'Add New Delivery Address'}
+            {editingId ? 'Edit delivery address' : 'Add a delivery address'}
           </h2>
 
           <div className="address-form-fields">
 
-            <label>
-              Recipient Name
-              <input
+            <div className="field">
+            <label htmlFor="address-recipient-name">Recipient name</label>
+            <input
+                id="address-recipient-name"
                 name="recipient_name"
                 aria-invalid={invalidField === 'recipient_name' ? true : undefined}
                 value={form.recipient_name}
@@ -381,11 +390,12 @@ function AddressLogbook() {
                 maxLength={50}
                 required
               />
-            </label>
+            </div>
 
-            <label>
-              Phone Number
-              <input
+            <div className="field">
+            <label htmlFor="address-phone">Phone number</label>
+            <input
+                id="address-phone"
                 type="tel"
                 name="phone"
                 aria-invalid={invalidField === 'phone' ? true : undefined}
@@ -397,11 +407,12 @@ function AddressLogbook() {
                 maxLength={20}
                 required
               />
-            </label>
+            </div>
 
-            <label>
-              Address label
-              <select
+            <div className="field">
+            <label htmlFor="address-label">Address label</label>
+            <select
+                id="address-label"
                 name="label"
                 value={form.label}
                 onChange={handleChange}
@@ -411,11 +422,12 @@ function AddressLogbook() {
                 <option value="Office">Office</option>
                 <option value="Other">Other</option>
               </select>
-            </label>
+            </div>
 
-            <label>
-              House Number / Street
-              <input
+            <div className="field">
+            <label htmlFor="address-line">House number and street</label>
+            <input
+                id="address-line"
                 name="address_line"
                 aria-invalid={invalidField === 'address_line' ? true : undefined}
                 autoComplete="address-line1"
@@ -424,11 +436,12 @@ function AddressLogbook() {
                 maxLength={255}
                 required
               />
-            </label>
+            </div>
 
-            <label>
-              Barangay
-              <input
+            <div className="field">
+            <label htmlFor="address-barangay">Barangay</label>
+            <input
+                id="address-barangay"
                 name="barangay"
                 aria-invalid={invalidField === 'barangay' ? true : undefined}
                 autoComplete="address-level3"
@@ -437,11 +450,12 @@ function AddressLogbook() {
                 maxLength={100}
                 required
               />
-            </label>
+            </div>
 
-            <label>
-              City / Municipality
-              <input
+            <div className="field">
+            <label htmlFor="address-city">City or municipality</label>
+            <input
+                id="address-city"
                 name="city"
                 aria-invalid={invalidField === 'city' ? true : undefined}
                 autoComplete="address-level2"
@@ -450,11 +464,12 @@ function AddressLogbook() {
                 maxLength={100}
                 required
               />
-            </label>
+            </div>
 
-            <label>
-              Province
-              <input
+            <div className="field">
+            <label htmlFor="address-province">Province</label>
+            <input
+                id="address-province"
                 name="province"
                 aria-invalid={invalidField === 'province' ? true : undefined}
                 autoComplete="address-level1"
@@ -463,11 +478,12 @@ function AddressLogbook() {
                 maxLength={100}
                 required
               />
-            </label>
+            </div>
 
-            <label>
-              Postal Code (Optional, 4 digits)
-              <input
+            <div className="field">
+            <label htmlFor="address-postal-code">Postal code (optional, 4 digits)</label>
+            <input
+                id="address-postal-code"
                 name="postal_code"
                 aria-invalid={invalidField === 'postal_code' ? true : undefined}
                 autoComplete="postal-code"
@@ -477,7 +493,7 @@ function AddressLogbook() {
                 pattern="[0-9]{4}"
                 maxLength={4}
               />
-            </label>
+            </div>
 
           </div>
 
@@ -497,8 +513,8 @@ function AddressLogbook() {
             {saving
               ? 'Saving...'
               : editingId
-                ? 'Update Address'
-                : 'Save Address'}
+                ? 'Update address'
+                : 'Save address'}
           </button>
         </form>
       )}
@@ -513,11 +529,11 @@ function AddressLogbook() {
       ) : (
         <section className="stack" aria-labelledby="saved-addresses-heading">
           <h2 id="saved-addresses-heading" className="m-0">
-            Saved Addresses ({addresses.length})
+            Saved addresses ({addresses.length})
           </h2>
 
           {addresses.length === 0 ? (
-            <EmptyState message="You don't have any saved addresses yet.">
+            <EmptyState message="You don’t have any saved addresses yet.">
               {!showForm && (
                 <button type="button" className="btn btn-secondary" onClick={handleAdd}>
                   Add your first address
@@ -571,18 +587,36 @@ function AddressLogbook() {
                           onClick={() => handleSetDefault(address.id)}
                           className="btn-text"
                         >
-                          Set as Default
+                          Set as default
                         </button>
                       )}
 
-                      <button
-                        type="button"
-                        onClick={() => handleDelete(address.id)}
-                        className="btn-text btn-danger ms-auto"
-                        aria-label={`Delete ${address.label || 'Other'} address`}
-                      >
-                        Delete
-                      </button>
+                      {confirmDeleteId === address.id ? (
+                        <div className="confirm-inline ms-auto" role="group" aria-label={`Delete ${address.label || 'Other'} address`}>
+                          <p>Delete this address? This cannot be undone.</p>
+                          <button
+                            type="button"
+                            className="btn btn-danger-solid"
+                            autoFocus
+                            onClick={() => void handleDelete(address.id)}
+                          >
+                            Yes, delete
+                          </button>
+                          <button type="button" className="btn btn-secondary" onClick={() => cancelDelete(address.id)}>
+                            Keep address
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          id={`delete-address-${address.id}`}
+                          onClick={() => { setNotice(''); setConfirmDeleteId(address.id) }}
+                          className="btn-text btn-danger ms-auto"
+                          aria-label={`Delete ${address.label || 'Other'} address`}
+                        >
+                          Delete
+                        </button>
+                      )}
                     </div>
                   </article>
                 </li>

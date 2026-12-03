@@ -6,6 +6,7 @@ import {
 } from 'react'
 
 import { FunctionsHttpError } from '@supabase/supabase-js'
+import { useNavigate } from 'react-router-dom'
 import { supabase } from '../../../lib/supabase'
 
 import {
@@ -15,7 +16,8 @@ import {
   type RegisterInput,
 } from '../../../lib/validation/register'
 
-import { appPath } from '../../../lib/navigation'
+import { FieldError } from '../../../components/Feedback'
+import StaffPage from '../../../components/StaffPage'
 
 type Department = 'Management' | 'Delivery'
 
@@ -54,13 +56,13 @@ const ADDRESS_FIELDS: {
   max: number
   inputMode?: 'numeric'
 }[] = [
-  { name: 'street', label: 'Street / House Number', max: 255 },
+  { name: 'street', label: 'Street or house number', max: 255 },
   { name: 'barangay', label: 'Barangay', max: 100 },
-  { name: 'city', label: 'City / Municipality', max: 100 },
+  { name: 'city', label: 'City or municipality', max: 100 },
   { name: 'province', label: 'Province', max: 100 },
   {
     name: 'postalCode',
-    label: 'Postal Code',
+    label: 'Postal code',
     max: 4,
     inputMode: 'numeric',
   },
@@ -97,6 +99,7 @@ function validateAddress(values: EmployeeForm): AddressErrors {
 }
 
 function AddEmployee() {
+  const navigate = useNavigate()
   const [values, setValues] = useState<EmployeeForm>(EMPTY)
 
   const [fieldErrors, setFieldErrors] =
@@ -298,34 +301,34 @@ function AddEmployee() {
       fieldErrors[field as keyof RegisterInput] ??
       addressErrors[field as AddressField]
 
-    return msg && <p id={`${field}-error`}>{msg}</p>
+    return msg && <FieldError id={`${field}-error`}>{msg}</FieldError>
   }
 
   return (
-    <div>
-      <h1>Add Employee</h1>
+    <StaffPage
+      title="Add employee"
+      narrow
+      actions={
+        <button
+          type="button"
+          className="btn btn-secondary"
+          onClick={() => {
+            navigate('/admin/employees')
+          }}
+        >
+          Back to employees
+        </button>
+      }
+    >
+      {error && <div className="notice notice-error"><p role="alert">{error}</p></div>}
 
-      <button
-        type="button"
-        onClick={() => {
-          window.location.href = appPath('/admin/employees')
-        }}
-      >
-        Back to Employees
-      </button>
-
-      <hr />
-
-      {error && <p role="alert">{error}</p>}
-
-      {message && <p role="status">{message}</p>}
+      {message && <div className="notice notice-success"><p role="status">{message}</p></div>}
 
       <form onSubmit={handleSubmit} noValidate>
-        <h3>Personal Information</h3>
+        <h2>Personal information</h2>
 
         <div>
-          <label htmlFor="firstName">First Name</label>
-          <br />
+          <label htmlFor="firstName">First name</label>
           <input
             id="firstName"
             name="firstName"
@@ -339,11 +342,9 @@ function AddEmployee() {
           {fieldError('firstName')}
         </div>
 
-        <br />
 
         <div>
-          <label htmlFor="lastName">Last Name</label>
-          <br />
+          <label htmlFor="lastName">Last name</label>
           <input
             id="lastName"
             name="lastName"
@@ -357,11 +358,9 @@ function AddEmployee() {
           {fieldError('lastName')}
         </div>
 
-        <br />
 
         <div>
-          <label htmlFor="middleInitial">Middle Initial</label>
-          <br />
+          <label htmlFor="middleInitial">Middle initial</label>
           <input
             id="middleInitial"
             name="middleInitial"
@@ -374,11 +373,9 @@ function AddEmployee() {
           {fieldError('middleInitial')}
         </div>
 
-        <br />
 
         <div>
-          <label htmlFor="phone">Mobile Number</label>
-          <br />
+          <label htmlFor="phone">Mobile number</label>
           <input
             id="phone"
             name="phone"
@@ -393,15 +390,13 @@ function AddEmployee() {
           {fieldError('phone')}
         </div>
 
-        <br />
 
-        <h3>Address Information</h3>
+        <h2>Address information</h2>
 
         {ADDRESS_FIELDS.map((f) => (
           <div key={f.name}>
             <div>
               <label htmlFor={f.name}>{f.label}</label>
-              <br />
               <input
                 id={f.name}
                 name={f.name}
@@ -415,34 +410,30 @@ function AddEmployee() {
               />
               {fieldError(f.name)}
             </div>
-            <br />
           </div>
         ))}
 
-        <h3>Employment Information</h3>
+        <h2>Employment information</h2>
 
         <div>
           <label htmlFor="department">Department</label>
-          <br />
           <select
             id="department"
             value={values.department}
             onChange={handleDepartmentChange}
             required
           >
-            <option value="">Select Department</option>
+            <option value="">Select department</option>
             <option value="Management">Management</option>
             <option value="Delivery">Delivery</option>
           </select>
         </div>
 
-        <br />
 
-        <h3>Account Information</h3>
+        <h2>Account information</h2>
 
         <div>
-          <label htmlFor="email">Email Address</label>
-          <br />
+          <label htmlFor="email">Email address</label>
           <input
             id="email"
             name="email"
@@ -456,11 +447,9 @@ function AddEmployee() {
           {fieldError('email')}
         </div>
 
-        <br />
 
         <div>
-          <label htmlFor="password">Temporary Password</label>
-          <br />
+          <label htmlFor="password">Temporary password</label>
           <input
             id="password"
             name="password"
@@ -474,25 +463,25 @@ function AddEmployee() {
           {fieldError('password')}
         </div>
 
-        <br />
 
-        <button type="submit" disabled={saving}>
-          {saving ? 'Adding Employee...' : 'Add Employee'}
+        <div className="actions">
+        <button type="submit" className="btn" disabled={saving}>
+          {saving ? 'Adding employee...' : 'Add employee'}
         </button>
-
-        {' '}
 
         <button
           type="button"
+          className="btn btn-secondary"
           onClick={() => {
-            window.location.href = appPath('/admin/employees')
+            navigate('/admin/employees')
           }}
           disabled={saving}
         >
           Cancel
         </button>
+        </div>
       </form>
-    </div>
+    </StaffPage>
   )
 }
 

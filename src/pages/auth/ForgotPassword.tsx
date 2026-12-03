@@ -1,7 +1,10 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
+import { Link } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
 import { appPath } from '../../lib/navigation'
+import { describeResetRequestError } from '../../lib/authErrors'
+import { FieldError } from '../../components/Feedback'
 
 function ForgotPassword() {
   const [email, setEmail] = useState('')
@@ -26,7 +29,8 @@ function ForgotPassword() {
       )
 
       if (resetError) {
-        setError(resetError.message)
+        setError(describeResetRequestError(resetError))
+        document.getElementById('email')?.focus()
         return
       }
 
@@ -36,56 +40,51 @@ function ForgotPassword() {
         'If an account exists for that email, we sent a link to reset your password. Check your inbox and spam folder.',
       )
       setEmail('')
-    } catch {
-      setError('Something went wrong. Please try again.')
+    } catch (err) {
+      setError(describeResetRequestError(err))
     } finally {
       setLoading(false)
     }
   }
 
   return (
-    <div>
-      <h1>Water Delivery System</h1>
+    <main className="page page-column auth login">
+      <div className="form-card auth">
+        <h1>Forgot your password?</h1>
 
-      <h2>Forgot Password</h2>
+        <p>Enter your email and we will send you a link to reset your password.</p>
 
-      <p>Enter your email and we will send you a link to reset your password.</p>
+        <form onSubmit={handleSubmit}>
+          <div>
+            <label htmlFor="email">Email</label>
 
-      <form onSubmit={handleSubmit}>
-        <div>
-          <label htmlFor="email">Email</label>
+            <input
+              id="email"
+              type="email"
+              inputMode="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              autoComplete="email"
+              aria-invalid={error ? true : undefined}
+              aria-describedby={error ? 'forgot-error' : undefined}
+              required
+            />
+          </div>
 
-          <br />
+          {error && <FieldError id="forgot-error">{error}</FieldError>}
 
-          <input
-            id="email"
-            type="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            autoComplete="email"
-            required
-          />
-        </div>
+          {message && <p role="status">{message}</p>}
 
-        <br />
+          <button className="btn btn-block" type="submit" disabled={loading}>
+            {loading ? 'Sending...' : 'Send reset link'}
+          </button>
+        </form>
 
-        <button type="submit" disabled={loading}>
-          {loading ? 'Sending...' : 'Send reset link'}
-        </button>
-
-        {error && (
-          <p style={{ color: 'red' }} role="alert">
-            {error}
-          </p>
-        )}
-
-        {message && <p role="status">{message}</p>}
-      </form>
-
-      <p>
-        <a href={appPath('/login')}>Back to login</a>
-      </p>
-    </div>
+        <p>
+          <Link to="/login">Back to log in</Link>
+        </p>
+      </div>
+    </main>
   )
 }
 

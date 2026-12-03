@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link, Navigate } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
+import PasswordToggle from '../../components/PasswordToggle'
 import PasswordRules from '../../components/PasswordRules'
 import {
   validateNewPassword,
@@ -15,6 +16,9 @@ export default function ChangePassword() {
   const [currentPassword, setCurrentPassword] = useState('')
   const [newPassword, setNewPassword] = useState('')
   const [confirmation, setConfirmation] = useState('')
+  const [showCurrent, setShowCurrent] = useState(false)
+  const [showNew, setShowNew] = useState(false)
+  const [showConfirm, setShowConfirm] = useState(false)
   const [submitted, setSubmitted] = useState(false)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
@@ -138,24 +142,24 @@ export default function ChangePassword() {
 
   if (checkingAccount) {
     return (
-      <section className="page page-narrow password-page stack" aria-busy="true">
-        <h1>Change Password</h1>
+      <main className="page page-narrow password-page stack" aria-busy="true">
+        <h1>Change password</h1>
         <Skeleton label="Checking your account..." />
-      </section>
+      </main>
     )
   }
 
   if (accessError) {
     return (
-      <section className="page page-narrow password-page stack">
-        <h1>Change Password</h1>
+      <main className="page page-narrow password-page stack">
+        <h1>Change password</h1>
         <ErrorCard message={accessError} />
         <div className="settings-list">
           <Link className="settings-action" to="/settings">
             Back to Settings
           </Link>
         </div>
-      </section>
+      </main>
     )
   }
 
@@ -164,9 +168,9 @@ export default function ChangePassword() {
   }
 
   return (
-    <section className="page page-narrow password-page stack">
+    <main className="page page-narrow password-page stack">
       <div>
-        <h1>Change Password</h1>
+        <h1>Change password</h1>
         <p>Confirm your current password, then choose a new one.</p>
       </div>
 
@@ -174,11 +178,12 @@ export default function ChangePassword() {
       {message && <div className="notice"><p role="status">{message}</p></div>}
 
       <form className="form-card" aria-label="Change password" onSubmit={handleSubmit} noValidate>
-        <div>
+        <div className="field">
           <label htmlFor="current-password">Current password</label>
+          <div className="password-field">
           <input
             id="current-password"
-            type="password"
+            type={showCurrent ? 'text' : 'password'}
             autoComplete="current-password"
             value={currentPassword}
             onChange={(event) =>
@@ -193,6 +198,8 @@ export default function ChangePassword() {
             disabled={saving}
             required
           />
+          <PasswordToggle controls="current-password" visible={showCurrent} onToggle={() => setShowCurrent(v => !v)} />
+          </div>
           {submitted && currentPasswordError && (
             <FieldError id="current-password-error">
               {currentPasswordError}
@@ -200,11 +207,12 @@ export default function ChangePassword() {
           )}
         </div>
 
-        <div>
+        <div className="field">
           <label htmlFor="new-password">New password</label>
+          <div className="password-field">
           <input
             id="new-password"
-            type="password"
+            type={showNew ? 'text' : 'password'}
             autoComplete="new-password"
             value={newPassword}
             onChange={(event) =>
@@ -215,6 +223,8 @@ export default function ChangePassword() {
             disabled={saving}
             required
           />
+          <PasswordToggle controls="new-password" visible={showNew} onToggle={() => setShowNew(v => !v)} />
+          </div>
           <PasswordRules password={newPassword} />
           {submitted && passwordError && (
             <FieldError id="new-password-error">
@@ -223,11 +233,12 @@ export default function ChangePassword() {
           )}
         </div>
 
-        <div>
+        <div className="field">
           <label htmlFor="confirm-password">Confirm new password</label>
+          <div className="password-field">
           <input
             id="confirm-password"
-            type="password"
+            type={showConfirm ? 'text' : 'password'}
             autoComplete="new-password"
             value={confirmation}
             onChange={(event) =>
@@ -242,6 +253,8 @@ export default function ChangePassword() {
             disabled={saving}
             required
           />
+          <PasswordToggle controls="confirm-password" visible={showConfirm} onToggle={() => setShowConfirm(v => !v)} />
+          </div>
           {submitted && confirmationError && (
             <FieldError id="confirm-password-error">
               {confirmationError}
@@ -259,6 +272,6 @@ export default function ChangePassword() {
           Back to Settings
         </Link>
       </div>
-    </section>
+    </main>
   )
 }

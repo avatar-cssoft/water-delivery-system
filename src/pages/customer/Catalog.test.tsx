@@ -98,7 +98,7 @@ describe('Catalog', () => {
     const round = cardFor('Round gallon refill')
 
     expect(round.getByText('₱30.00 each')).toBeInTheDocument()
-    expect(round.getByText('In stock')).toBeInTheDocument()
+    expect(round.queryByText('In stock')).not.toBeInTheDocument()
 
     const slim = cardFor('Slim gallon refill')
 
@@ -314,7 +314,7 @@ describe('Catalog live updates', () => {
 
     const slim = cardFor('Slim gallon refill')
 
-    expect(slim.getByText('In stock')).toBeInTheDocument()
+    expect(slim.queryByText('In stock')).not.toBeInTheDocument()
 
     expect(
       slim.getByRole('button', {

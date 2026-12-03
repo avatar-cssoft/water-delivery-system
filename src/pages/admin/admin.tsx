@@ -1,14 +1,17 @@
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { useEffect, useState } from 'react'
 
 import { getCurrentUserRole } from '../../lib/api/auth'
 import { supabase } from '../../lib/supabase'
-import { appPath } from '../../lib/navigation'
+import { Skeleton } from '../../components/Feedback'
+import StaffPage from '../../components/StaffPage'
 
 function Admin() {
   const [name, setName] = useState('')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [denied, setDenied] = useState(false)
+  const navigate = useNavigate()
 
   useEffect(() => {
     const checkAdmin = async () => {
@@ -16,12 +19,12 @@ function Admin() {
         const role = await getCurrentUserRole()
 
         if (role === null) {
-          window.location.href = appPath('/login')
+          navigate('/login', { replace: true })
           return
         }
 
         if (role !== 'admin') {
-          window.location.href = appPath('/')
+          setDenied(true)
           return
         }
 
@@ -31,7 +34,7 @@ function Admin() {
         } = await supabase.auth.getUser()
 
         if (userError || !user) {
-          window.location.href = appPath('/')
+          navigate('/login', { replace: true })
           return
         }
 
@@ -64,41 +67,41 @@ function Admin() {
     }
 
     checkAdmin()
-  }, [])
+  }, [navigate])
 
   if (loading) {
-    return <p>Checking admin access...</p>
+    return <main className="page"><Skeleton label="Checking admin access..." rows={2} /></main>
+  }
+
+  if (denied) {
+    return (
+      <StaffPage title="Admin dashboard" narrow>
+        <div className="notice notice-attention">
+          <p role="alert">This page is for station admins, and your account doesn’t have admin access. If you should have it, ask an admin to update your account.</p>
+        </div>
+        <Link className="btn" to="/">Go to home</Link>
+      </StaffPage>
+    )
   }
 
   if (error) {
     return (
-      <div>
-        <h1>Admin</h1>
+      <StaffPage title="Admin dashboard" narrow>
+        <div className="notice notice-error"><p role="alert">{error}</p></div>
 
-        <p>{error}</p>
-
-        <button
-          type="button"
-          onClick={() => {
-            window.location.href = appPath('/login')
-          }}
-        >
-          Back to Login
-        </button>
-      </div>
+        <Link className="btn" to="/login">Back to login</Link>
+      </StaffPage>
     )
   }
 
   return (
-    <main>
-      <h1>Admin Dashboard</h1>
-      <p>Welcome, {name}!</p>
+    <StaffPage title="Admin dashboard" description={`Welcome, ${name}.`}>
       <nav className="staff-tools" aria-label="Admin tools">
         <Link to="/admin/orders">Orders</Link>
         <Link to="/admin/products">Products</Link>
         <Link to="/admin/employees">Employees</Link>
       </nav>
-    </main>
+    </StaffPage>
   )
 }
 

@@ -5,9 +5,9 @@ import { Link, useLocation } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
 import { getCurrentAccountState } from '../../lib/api/auth'
 import { appPath, customerLoginDestination, DEFAULT_CUSTOMER_DESTINATION } from '../../lib/navigation'
-import { describeLoginError } from '../../lib/authErrors'
+import { describeAccountSetupProblem, describeLoginError } from '../../lib/authErrors'
+import PasswordToggle from '../../components/PasswordToggle'
 import { FieldError } from '../../components/Feedback'
-import Wordmark from '../../components/Wordmark'
 
 function Login() {
   const { search } = useLocation()
@@ -45,7 +45,7 @@ const handleLogin = async (e: FormEvent<HTMLFormElement>) => {
 
     // Authentication session is missing
     if (account.status === 'guest') {
-      setError('Unable to establish your login session. Please try again.')
+      setError(describeAccountSetupProblem('unexpected'))
       return
     }
 
@@ -89,7 +89,7 @@ const handleLogin = async (e: FormEvent<HTMLFormElement>) => {
       }
 
       // Department not recognized
-      setError('Your employee department is not recognized.')
+      setError(describeAccountSetupProblem('department'))
       await supabase.auth.signOut()
       return
     }
@@ -101,12 +101,12 @@ const handleLogin = async (e: FormEvent<HTMLFormElement>) => {
     }
 
     // Unknown role
-    setError('Your account role is not recognized.')
+    setError(describeAccountSetupProblem('role'))
     await supabase.auth.signOut()
 
   } catch (error) {
     console.error('Login or account lookup failed:', error)
-    setError('Unable to complete your login. Please try again.')
+    setError(describeAccountSetupProblem('unexpected'))
   } finally {
     setLoading(false)
   }
@@ -114,7 +114,6 @@ const handleLogin = async (e: FormEvent<HTMLFormElement>) => {
 
   return (
     <main className="page auth login">
-      <Wordmark />
       <div className="form-card auth">
         <h1>Log in</h1>
         {destination !== DEFAULT_CUSTOMER_DESTINATION && (
@@ -122,7 +121,7 @@ const handleLogin = async (e: FormEvent<HTMLFormElement>) => {
         )}
 
         <form onSubmit={handleLogin}>
-          <div>
+          <div className="field">
             <label htmlFor="email">
               Email
             </label>
@@ -136,12 +135,11 @@ const handleLogin = async (e: FormEvent<HTMLFormElement>) => {
               aria-describedby={error ? 'login-error' : undefined}
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="Enter your email address"
               required
             />
           </div>
 
-          <div>
+          <div className="field">
             <label htmlFor="password">
               Password
             </label>
@@ -155,21 +153,9 @@ const handleLogin = async (e: FormEvent<HTMLFormElement>) => {
                 aria-describedby={error ? 'login-error' : undefined}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder="Enter your password"
                 required
               />
-              <button
-                type="button"
-                aria-controls="password"
-                aria-label={showPassword ? 'Hide password' : 'Show password'}
-                onClick={() => setShowPassword(visible => !visible)}
-              >
-                <svg className="block" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                  <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z" />
-                  <circle cx="12" cy="12" r="3" />
-                  {showPassword && <path d="M3 3l18 18" />}
-                </svg>
-              </button>
+              <PasswordToggle controls="password" visible={showPassword} onToggle={() => setShowPassword(visible => !visible)} />
             </div>
           </div>
 
@@ -187,7 +173,7 @@ const handleLogin = async (e: FormEvent<HTMLFormElement>) => {
         </form>
 
         <p>
-          Don't have an account?{' '}
+          Don’t have an account?{' '}
           <Link to={destination === DEFAULT_CUSTOMER_DESTINATION ? '/register' : `/register?${new URLSearchParams({ next: destination })}`}>
             Register
           </Link>

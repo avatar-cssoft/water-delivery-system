@@ -69,57 +69,57 @@ describe('UserAccounts profile editing', () => {
     expect(screen.getByText('1 Old Street')).toBeInTheDocument()
     expect(screen.getByText(/\+63 999 305 3242/)).toBeInTheDocument()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Edit Profile' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Edit profile' }))
     expect(screen.getByRole('button', { name: 'Cancel' })).toBeEnabled()
-    expect(screen.getByRole('button', { name: 'Save Changes' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Save changes' })).toBeDisabled()
     expect(screen.getByRole('link', { name: 'Manage Addresses' })).toHaveAttribute(
       'href',
       '/account/address-logbook',
     )
 
-    expect(screen.getByLabelText('First Name')).toHaveValue('Jane')
-    expect(screen.getByLabelText('Middle Initial (optional)')).toHaveValue('B')
-    expect(screen.getByLabelText('Middle Initial (optional)')).toHaveAttribute('maxLength', '2')
-    expect(screen.getByLabelText('Last Name')).toHaveValue('Doe')
+    expect(screen.getByLabelText('First name')).toHaveValue('Jane')
+    expect(screen.getByLabelText('Middle initial (optional)')).toHaveValue('B')
+    expect(screen.getByLabelText('Middle initial (optional)')).toHaveAttribute('maxLength', '2')
+    expect(screen.getByLabelText('Last name')).toHaveValue('Doe')
     expect(screen.getByText('+63')).toBeInTheDocument()
     expect(screen.getByLabelText('Phone (optional)')).toHaveValue('9993053242')
     expect(screen.getByLabelText('Phone (optional)')).toHaveAttribute('maxLength', '10')
-    expect(screen.getByLabelText('Primary Address')).toHaveValue('1 Old Street')
-    expect(screen.getByLabelText('Primary Address')).toHaveAttribute('readonly')
+    expect(screen.getByLabelText('Primary address')).toHaveValue('1 Old Street')
+    expect(screen.getByLabelText('Primary address')).toHaveAttribute('readonly')
     expect(
       screen.getByRole('form', { name: 'Edit profile' }).compareDocumentPosition(
         screen.getByRole('button', { name: 'Cancel' }),
       ) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy()
 
-    fireEvent.change(screen.getByLabelText('First Name'), {
+    fireEvent.change(screen.getByLabelText('First name'), {
       target: { value: 'Janet' },
     })
     expect(screen.queryByRole('link', { name: 'Manage Addresses' })).not.toBeInTheDocument()
-    expect(screen.getByText('Save changes to open Address Logbook')).toBeInTheDocument()
+    expect(screen.getByText('Save changes to open address logbook')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Cancel' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Save Changes' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Save changes' })).toBeEnabled()
 
-    fireEvent.change(screen.getByLabelText('Middle Initial (optional)'), {
+    fireEvent.change(screen.getByLabelText('Middle initial (optional)'), {
       target: { value: 'AB.' },
     })
-    expect(screen.getByLabelText('Middle Initial (optional)')).toHaveValue('AB')
+    expect(screen.getByLabelText('Middle initial (optional)')).toHaveValue('AB')
 
-    fireEvent.change(screen.getByLabelText('Middle Initial (optional)'), {
+    fireEvent.change(screen.getByLabelText('Middle initial (optional)'), {
       target: { value: 'A1' },
     })
-    expect(screen.getByLabelText('Middle Initial (optional)')).toHaveValue('A')
-    expect(screen.getByRole('button', { name: 'Save Changes' })).toBeEnabled()
+    expect(screen.getByLabelText('Middle initial (optional)')).toHaveValue('A')
+    expect(screen.getByRole('button', { name: 'Save changes' })).toBeEnabled()
 
-    fireEvent.change(screen.getByLabelText('First Name'), {
+    fireEvent.change(screen.getByLabelText('First name'), {
       target: { value: 'Jane' },
     })
-    fireEvent.change(screen.getByLabelText('Middle Initial (optional)'), {
+    fireEvent.change(screen.getByLabelText('Middle initial (optional)'), {
       target: { value: 'B' },
     })
     expect(screen.getByRole('link', { name: 'Manage Addresses' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Cancel' })).toBeEnabled()
-    expect(screen.getByRole('button', { name: 'Save Changes' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Save changes' })).toBeDisabled()
 
     fireEvent.change(screen.getByLabelText('Phone (optional)'), {
       target: { value: '912abc3456789' },
@@ -127,13 +127,13 @@ describe('UserAccounts profile editing', () => {
     expect(screen.getByLabelText('Phone (optional)')).toHaveValue('9123456789')
     expect(screen.queryByText(/Enter a valid PH mobile number/)).not.toBeInTheDocument()
 
-    fireEvent.change(screen.getByLabelText('First Name'), {
+    fireEvent.change(screen.getByLabelText('First name'), {
       target: { value: '   ' },
     })
     expect(screen.getByRole('alert')).toHaveTextContent('First name is required.')
-    expect(screen.getByRole('button', { name: 'Save Changes' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Save changes' })).toBeDisabled()
 
-    fireEvent.change(screen.getByLabelText('First Name'), {
+    fireEvent.change(screen.getByLabelText('First name'), {
       target: { value: 'Jane' },
     })
 
@@ -141,15 +141,15 @@ describe('UserAccounts profile editing', () => {
       target: { value: '912 345' },
     })
     expect(screen.getByLabelText('Phone (optional)')).toHaveAttribute('aria-invalid', 'true')
-    expect(screen.getByRole('button', { name: 'Save Changes' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Save changes' })).toBeDisabled()
 
-    fireEvent.change(screen.getByLabelText('Last Name'), {
+    fireEvent.change(screen.getByLabelText('Last name'), {
       target: { value: 'Smith' },
     })
 
     expect(screen.getByRole('button', { name: 'Cancel' })).toBeEnabled()
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
-    expect(screen.queryByLabelText('First Name')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('First name')).not.toBeInTheDocument()
     expect(screen.getByText(/\+63 999 305 3242/)).toBeInTheDocument()
   })
 
@@ -175,17 +175,17 @@ describe('UserAccounts profile editing', () => {
     )
 
     await screen.findByText('Jane B. Doe')
-    fireEvent.click(screen.getByRole('button', { name: 'Edit Profile' }))
-    fireEvent.change(screen.getByLabelText('Middle Initial (optional)'), {
+    fireEvent.click(screen.getByRole('button', { name: 'Edit profile' }))
+    fireEvent.change(screen.getByLabelText('Middle initial (optional)'), {
       target: { value: '' },
     })
 
-    expect(screen.getByLabelText('Middle Initial (optional)')).toHaveAttribute(
+    expect(screen.getByLabelText('Middle initial (optional)')).toHaveAttribute(
       'aria-invalid',
       'false',
     )
-    expect(screen.getByRole('button', { name: 'Save Changes' })).toBeEnabled()
-    fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }))
+    expect(screen.getByRole('button', { name: 'Save changes' })).toBeEnabled()
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }))
 
     expect(await screen.findByText('Profile updated successfully.')).toBeInTheDocument()
     expect(mocks.getUser).toHaveBeenCalledTimes(2)
@@ -206,14 +206,14 @@ describe('UserAccounts profile editing', () => {
     )
 
     await screen.findByText('Jane B. Doe')
-    fireEvent.click(screen.getByRole('button', { name: 'Edit Profile' }))
-    fireEvent.change(screen.getByLabelText('First Name'), {
+    fireEvent.click(screen.getByRole('button', { name: 'Edit profile' }))
+    fireEvent.change(screen.getByLabelText('First name'), {
       target: { value: 'MIKE' },
     })
-    fireEvent.change(screen.getByLabelText('Last Name'), {
+    fireEvent.change(screen.getByLabelText('Last name'), {
       target: { value: 'ARON' },
     })
-    fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }))
 
     expect(await screen.findByText('Profile updated successfully.')).toBeInTheDocument()
     expect(mocks.update).toHaveBeenCalledWith({
@@ -239,16 +239,16 @@ describe('UserAccounts profile editing', () => {
     )
 
     await screen.findByText('Jane B. Doe')
-    fireEvent.click(screen.getByRole('button', { name: 'Edit Profile' }))
-    fireEvent.change(screen.getByLabelText('First Name'), {
+    fireEvent.click(screen.getByRole('button', { name: 'Edit profile' }))
+    fireEvent.change(screen.getByLabelText('First name'), {
       target: { value: 'Janet' },
     })
-    fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }))
 
     await waitFor(() => expect(mocks.maybeSingle).toHaveBeenCalled())
-    expect(screen.getByLabelText('First Name')).toBeDisabled()
-    expect(screen.getByLabelText('Middle Initial (optional)')).toBeDisabled()
-    expect(screen.getByLabelText('Last Name')).toBeDisabled()
+    expect(screen.getByLabelText('First name')).toBeDisabled()
+    expect(screen.getByLabelText('Middle initial (optional)')).toBeDisabled()
+    expect(screen.getByLabelText('Last name')).toBeDisabled()
     expect(screen.getByLabelText('Phone (optional)')).toBeDisabled()
     expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled()
 
@@ -286,17 +286,17 @@ describe('UserAccounts profile editing', () => {
     )
 
     await screen.findByText('Jane B. Doe')
-    fireEvent.click(screen.getByRole('button', { name: 'Edit Profile' }))
-    fireEvent.change(screen.getByLabelText('First Name'), {
+    fireEvent.click(screen.getByRole('button', { name: 'Edit profile' }))
+    fireEvent.change(screen.getByLabelText('First name'), {
       target: { value: 'Janet' },
     })
-    fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Probable cause: your account does not have permission to update this profile.',
     )
-    expect(screen.getByLabelText('First Name')).toHaveValue('Janet')
-    expect(screen.getByRole('button', { name: 'Save Changes' })).toBeEnabled()
+    expect(screen.getByLabelText('First name')).toHaveValue('Janet')
+    expect(screen.getByRole('button', { name: 'Save changes' })).toBeEnabled()
     expect(screen.queryByText(/You can save again in/)).not.toBeInTheDocument()
   })
 
@@ -312,18 +312,18 @@ describe('UserAccounts profile editing', () => {
     )
 
     await screen.findByText('Jane B. Doe')
-    fireEvent.click(screen.getByRole('button', { name: 'Edit Profile' }))
-    fireEvent.change(screen.getByLabelText('First Name'), {
+    fireEvent.click(screen.getByRole('button', { name: 'Edit profile' }))
+    fireEvent.change(screen.getByLabelText('First name'), {
       target: { value: 'Janet' },
     })
-    fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Could not confirm your profile was saved.',
     )
-    expect(screen.getByRole('button', { name: 'Save Changes' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Save changes' })).toBeEnabled()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }))
     expect(await screen.findByText('Profile updated successfully.')).toBeInTheDocument()
     expect(mocks.maybeSingle).toHaveBeenCalledTimes(2)
   })
@@ -341,17 +341,17 @@ describe('UserAccounts profile editing', () => {
     )
 
     await screen.findByText('Jane B. Doe')
-    fireEvent.click(screen.getByRole('button', { name: 'Edit Profile' }))
-    fireEvent.change(screen.getByLabelText('First Name'), {
+    fireEvent.click(screen.getByRole('button', { name: 'Edit profile' }))
+    fireEvent.change(screen.getByLabelText('First name'), {
       target: { value: 'Janet' },
     })
-    fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'the server returned a different profile.',
     )
-    expect(screen.getByLabelText('First Name')).toHaveValue('Janet')
-    expect(screen.getByRole('button', { name: 'Save Changes' })).toBeEnabled()
+    expect(screen.getByLabelText('First name')).toHaveValue('Janet')
+    expect(screen.getByRole('button', { name: 'Save changes' })).toBeEnabled()
   })
 
   it('uses the registration name validation rules while editing', async () => {
@@ -362,20 +362,20 @@ describe('UserAccounts profile editing', () => {
     )
 
     await screen.findByText('Jane B. Doe')
-    fireEvent.click(screen.getByRole('button', { name: 'Edit Profile' }))
-    fireEvent.change(screen.getByLabelText('First Name'), {
+    fireEvent.click(screen.getByRole('button', { name: 'Edit profile' }))
+    fireEvent.change(screen.getByLabelText('First name'), {
       target: { value: 'Jane1' },
     })
 
     expect(screen.getByRole('alert')).toHaveTextContent(
       'First name can only contain letters, spaces, and . \' -',
     )
-    expect(screen.getByRole('button', { name: 'Save Changes' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Save changes' })).toBeDisabled()
 
-    fireEvent.change(screen.getByLabelText('First Name'), {
+    fireEvent.change(screen.getByLabelText('First name'), {
       target: { value: '  MIKE   ARON  ' },
     })
-    fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }))
 
     expect(await screen.findByText('Profile updated successfully.')).toBeInTheDocument()
     expect(mocks.update).toHaveBeenCalledWith({
@@ -395,12 +395,12 @@ describe('UserAccounts profile editing', () => {
 
     await screen.findByText('Jane B. Doe')
     vi.useFakeTimers()
-    fireEvent.click(screen.getByRole('button', { name: 'Edit Profile' }))
-    fireEvent.change(screen.getByLabelText('First Name'), {
+    fireEvent.click(screen.getByRole('button', { name: 'Edit profile' }))
+    fireEvent.change(screen.getByLabelText('First name'), {
       target: { value: 'Janet' },
     })
     await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Save changes' }))
     })
     expect(screen.getByText('Profile updated successfully.')).toBeInTheDocument()
     expect(mocks.maybeSingle).toHaveBeenCalled()
@@ -410,21 +410,21 @@ describe('UserAccounts profile editing', () => {
       last_name: 'Doe',
       phone: '+639993053242',
     })
-    expect(screen.getByRole('button', { name: 'Save Changes' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Save changes' })).toBeDisabled()
     expect(screen.getByText('You can save again in 30 seconds.')).toBeInTheDocument()
 
     await act(async () => {
       await vi.advanceTimersByTimeAsync(29_999)
     })
-    expect(screen.getByRole('button', { name: 'Save Changes' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Save changes' })).toBeDisabled()
 
     await act(async () => {
       await vi.advanceTimersByTimeAsync(1)
     })
     expect(screen.queryByText(/You can save again in/)).not.toBeInTheDocument()
-    fireEvent.change(screen.getByLabelText('First Name'), {
+    fireEvent.change(screen.getByLabelText('First name'), {
       target: { value: 'Jane' },
     })
-    expect(screen.getByRole('button', { name: 'Save Changes' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Save changes' })).toBeEnabled()
   })
 })

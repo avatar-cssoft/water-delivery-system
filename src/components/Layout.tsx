@@ -1,4 +1,4 @@
-import { useEffect, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import Wordmark from './Wordmark'
 import { supabase } from '../lib/supabase'
@@ -31,6 +31,7 @@ export default function Layout() {
   const { role, department } = useNavRole()
   const cartCount = useCartCount()
   const { pathname } = useLocation()
+  const [logoutProblem, setLogoutProblem] = useState('')
 
   // Each route gets its own title, so screen readers and tabs say where you are.
   useEffect(() => {
@@ -38,10 +39,17 @@ export default function Layout() {
   }, [pathname])
 
   const handleLogout = async () => {
-    const { error } = await supabase.auth.signOut()
+    setLogoutProblem('')
+    let failed = false
+    try {
+      const { error } = await supabase.auth.signOut()
+      failed = Boolean(error)
+    } catch {
+      failed = true
+    }
 
-    if (error) {
-      console.error('Logout failed:', error.message)
+    if (failed) {
+      setLogoutProblem('We couldn’t log you out. Check your connection and try again. Until then, your account stays signed in on this device.')
       return
     }
 
@@ -153,6 +161,12 @@ const signedIn = role !== 'checking' && role !== 'guest'
       </header>
       {/* A div, not <main>: some pages render their own <main>. */}
       <OfflineBanner />
+      {logoutProblem && (
+        <div className="notice notice-error">
+          <p role="alert">{logoutProblem}</p>
+          <button type="button" className="btn btn-secondary" onClick={() => void handleLogout()}>Try again</button>
+        </div>
+      )}
       <div className="main" id="page-content" tabIndex={-1}>
         <Outlet />
       </div>
@@ -164,6 +178,7 @@ const signedIn = role !== 'checking' && role !== 'guest'
               <NavLink to={homePath}>Home</NavLink>
               {shopping && <NavLink to="/catalog">Products</NavLink>}
               <NavLink to="/settings">Settings</NavLink>
+              <NavLink to="/help">Help</NavLink>
               <NavLink to="/privacy">Privacy</NavLink>
             </nav>
           )}

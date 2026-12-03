@@ -5,7 +5,6 @@ import { LIMITS } from '../../lib/validation/register'
 import { customerLoginDestination, customerLoginPath, DEFAULT_CUSTOMER_DESTINATION } from '../../lib/navigation'
 import { describeSignUpError } from '../../lib/authErrors'
 import { FieldError } from '../../components/Feedback'
-import Wordmark from '../../components/Wordmark'
 
 // Registration step 1: email only. The emailed link opens /get-started, where the
 // customer adds their name and password.
@@ -87,16 +86,15 @@ function Register() {
   if (sentEmail) {
     return (
       <main className="page page-column auth register">
-        <Wordmark />
         <div className="form-card auth">
           <h1>Check your email</h1>
 
           <div role="status">
-            <p>We've sent a verification link to <strong>{sentEmail}</strong>.</p>
+            <p>We’ve sent a verification link to <strong>{sentEmail}</strong>.</p>
             <p>Open the link to verify your email and finish setting up your account.</p>
           </div>
 
-          <p>Didn't receive it? Check your spam or junk folder.</p>
+          <p>Didn’t receive it? Check your spam or junk folder.</p>
 
           <button
             type="button"
@@ -120,21 +118,24 @@ function Register() {
 
   return (
     <main className="page page-column auth register">
-      <Wordmark />
       <div className="form-card auth">
         <h1>Create an account</h1>
-        <p>Enter your email. We'll send a link to verify it, then you'll add your name and password.</p>
+        <p>Enter your email. We’ll send a link to verify it, then you’ll add your name and password.</p>
+        <ol className="auth-steps" aria-label="Sign-up steps">
+          <li aria-current="step">1 · Email</li>
+          <li>2 · Verify</li>
+          <li>3 · Name and password</li>
+        </ol>
 
         <form onSubmit={handleRegister} noValidate>
           <div className="field field-wide">
-            <label htmlFor="email">Email Address *</label>
+            <label htmlFor="email">Email address</label>
             <input
               id="email"
               name="email"
               type="email"
               inputMode="email"
               autoComplete="email"
-              placeholder="Enter your email address"
               maxLength={LIMITS.email.max}
               value={email}
               onChange={(e) => setEmail(e.target.value)}
@@ -156,7 +157,7 @@ function Register() {
                 required
               />
               <label htmlFor="privacyNotice">
-                I have read the <Link to="/privacy" target="_blank" rel="noreferrer">privacy notice</Link> and agree that Avatar uses my details to deliver my orders. *
+                I have read the <Link to="/privacy" target="_blank" rel="noreferrer">privacy notice</Link> and agree that Avatar uses my details to deliver my orders.
               </label>
             </div>
             <div className="checkbox-field">
@@ -168,9 +169,7 @@ function Register() {
                 disabled={loading}
                 onChange={(event) => setMarketingOptIn(event.target.checked)}
               />
-              <label htmlFor="marketingSms">
-                Text me promotions and offers. This is optional and you can turn it off any time.
-              </label>
+              <label htmlFor="marketingSms">Text me offers once I add a phone number (optional). You can turn this off any time in Settings.</label>
             </div>
           </fieldset>
 

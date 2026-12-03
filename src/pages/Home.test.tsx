@@ -10,11 +10,13 @@ function renderHome() {
   render(<MemoryRouter><Home /></MemoryRouter>)
 }
 
-describe('Stations barangay search', () => {
-  it('shows every station, with sample listings labelled as samples, before a barangay is chosen', () => {
+describe('Stations page with one station', () => {
+  it('shows the one real station as a single storefront, with no sample listings or station search', () => {
     renderHome()
     expect(screen.getByRole('link', { name: /Avatar Water Station/ })).toBeInTheDocument()
-    expect(screen.getAllByText('Sample')).toHaveLength(3)
+    expect(screen.queryByText('Sample')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Search by station or area')).not.toBeInTheDocument()
+    expect(screen.getByText('More stations are coming.')).toBeInTheDocument()
   })
 
   it('shows the fee, the minimum order and open or closed as text on the station card', () => {
@@ -26,27 +28,22 @@ describe('Stations barangay search', () => {
     expect(card).toHaveTextContent('Daily 7:00 AM to 7:00 PM')
   })
 
-  it('matches a barangay by partial and alternate spelling', () => {
+  it('says the station delivers to a barangay, matching partial and alternate spelling', () => {
     renderHome()
-    fireEvent.change(screen.getByLabelText('Your barangay'), { target: { value: 'Brgy. camp 7' } })
-    expect(screen.getByRole('link', { name: /Avatar Water Station/ })).toBeInTheDocument()
-    // Samples have no delivery zone on record, so they don't claim to deliver there.
-    expect(screen.queryByText('Sample')).not.toBeInTheDocument()
-    expect(screen.getByRole('status')).toHaveTextContent('1 station found')
-  })
-
-  it('says which barangay has no station instead of showing a blank grid', () => {
-    renderHome()
-    fireEvent.change(screen.getByLabelText('Your barangay'), { target: { value: 'Itogon' } })
-    expect(screen.getByText('No stations deliver to Itogon yet')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Show all stations' }))
-    expect(screen.getByLabelText('Your barangay')).toHaveValue('')
+    fireEvent.change(screen.getByLabelText('Does the station deliver to you?'), { target: { value: 'Brgy. camp 7' } })
+    expect(screen.getByRole('status')).toHaveTextContent('Avatar Water Station delivers to Brgy. camp 7.')
     expect(screen.getByRole('link', { name: /Avatar Water Station/ })).toBeInTheDocument()
   })
 
-  it('gives the storefront photo a real description and the sample a no-photo name', () => {
+  it('says plainly when the station does not deliver to a barangay, and keeps the station listed', () => {
+    renderHome()
+    fireEvent.change(screen.getByLabelText('Does the station deliver to you?'), { target: { value: 'Itogon' } })
+    expect(screen.getByRole('status')).toHaveTextContent('Avatar Water Station doesn’t deliver to Itogon yet.')
+    expect(screen.getByRole('link', { name: /Avatar Water Station/ })).toBeInTheDocument()
+  })
+
+  it('gives the storefront photo a real description', () => {
     renderHome()
     expect(screen.getByAltText('Avatar Water Station storefront')).toBeInTheDocument()
-    expect(screen.getByLabelText('Agos Purified Water, sample listing, no photo')).toBeInTheDocument()
   })
 })

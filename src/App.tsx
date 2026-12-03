@@ -33,6 +33,7 @@ import UserAccounts from './pages/users/UserAccount'
 import Settings from './pages/Settings'
 import Accessibility from './pages/Accessibility'
 import Privacy from './pages/Privacy'
+import Help from './pages/Help'
 
 // Admin imports
 import Admin from './pages/admin/admin'
@@ -143,7 +144,7 @@ function EmployeeDashboardRoute() {
   const { role, department } = useNavRole()
 
   if (role === 'checking') {
-    return <p>Loading dashboard...</p>
+    return <main className="page"><Skeleton label="Loading dashboard…" rows={3} /></main>
   }
 
   if (role === 'employee' && department === 'Delivery') {
@@ -157,7 +158,7 @@ function DriverDashboardRoute({ children }: { children?: ReactNode }) {
   const { role, department } = useNavRole()
 
   if (role === 'checking') {
-    return <p>Loading dashboard...</p>
+    return <main className="page"><Skeleton label="Loading dashboard…" rows={3} /></main>
   }
 
   if (role === 'employee' && department === 'Delivery') {
@@ -243,6 +244,7 @@ export default function App() {
             <Route path="settings" element={<Settings />} />
             <Route path="accessibility" element={<Accessibility />} />
             <Route path="privacy" element={<Privacy />} />
+            <Route path="help" element={<Help />} />
 
             {/* Customer routes */}
             <Route
