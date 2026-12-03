@@ -24,6 +24,12 @@ let deliveryError: Error | null
 let orderError: Error | null
 let customerError: Error | null
 
+function defaultRpc(name: string) {
+  return name === 'get_rider_orders'
+    ? { data: null, error: { code: 'PGRST202', message: 'function not found' } }
+    : { data: null, error: null }
+}
+
 describe('Driver deliveries', () => {
   beforeEach(() => {
     getUser.mockReset().mockResolvedValue({
@@ -57,7 +63,8 @@ describe('Driver deliveries', () => {
     orderError = null
     customerError = null
     queryCalls.length = 0
-    rpc.mockReset().mockResolvedValue({ data: null, error: null })
+    // By default get_rider_orders is not deployed, so the page uses its select('*') fallback.
+    rpc.mockReset().mockImplementation((name: string) => Promise.resolve(defaultRpc(name)))
 
     from.mockReset().mockImplementation((table: string) => {
       const query = {
@@ -99,16 +106,10 @@ describe('Driver deliveries', () => {
       ),
     ).toBeInTheDocument()
     expect(screen.queryByText('Order status')).not.toBeInTheDocument()
-    expect(screen.getByText('PENDING')).toHaveStyle({
-      minWidth: '140px',
-      height: '38px',
-      backgroundColor: '#fef3c7',
-      color: '#92400e',
-    })
-    expect(screen.getByText('WIP')).toBeInTheDocument()
-    expect(
-      screen.getByText(/requested delivery times will appear here/i),
-    ).toBeInTheDocument()
+    expect(screen.getByText('PENDING')).toHaveAttribute('data-status', 'pending')
+    expect(screen.getByText('PENDING')).toHaveClass('driver-badge', 'driver-status')
+    expect(screen.queryByText('WIP')).not.toBeInTheDocument()
+    expect(screen.queryByText(/requested delivery window/i)).not.toBeInTheDocument()
     expect(
       screen.queryByText('Order date', { selector: 'dt' }),
     ).not.toBeInTheDocument()
@@ -117,13 +118,7 @@ describe('Driver deliveries', () => {
     expect(screen.getByText('Maria')).toBeInTheDocument()
     expect(screen.getByText('Across the chapel, blue gate')).toBeInTheDocument()
     expect(screen.getByText('2')).toBeInTheDocument()
-    expect(screen.getByText('Total: ₱120.00')).toHaveStyle({
-      minWidth: '140px',
-      height: '38px',
-      whiteSpace: 'nowrap',
-      backgroundColor: '#dcefe1',
-      color: '#25352a',
-    })
+    expect(screen.getByText('Total: ₱120.00')).toHaveClass('driver-badge', 'driver-total')
     expect(screen.getByText('1', { selector: 'p' })).toBeInTheDocument()
     expect(screen.queryByLabelText('How many empty containers were returned?'))
       .not.toBeInTheDocument()
@@ -148,44 +143,58 @@ describe('Driver deliveries', () => {
     expect(queryCalls.some(call => call.table === 'profiles')).toBe(false)
   })
 
+  it('loads orders through get_rider_orders without selecting order rows', async () => {
+    const { user_id: _userId, recipient_name: _recipient, ...columns } = orderRows[0]
+    void _userId
+    void _recipient
+    rpc.mockImplementation((name: string) =>
+      Promise.resolve(
+        name === 'get_rider_orders'
+          ? { data: [{ ...columns, customer_name: 'Maria' }], error: null }
+          : { data: null, error: null },
+      ),
+    )
+    render(<DriverDeliveries />)
+
+    expect(await screen.findByRole('heading', { name: 'Order #ORD-21' }))
+      .toBeInTheDocument()
+    expect(screen.getByText('Maria')).toBeInTheDocument()
+    expect(screen.getByText('Total: ₱120.00')).toBeInTheDocument()
+    expect(screen.getByText('Across the chapel, blue gate')).toBeInTheDocument()
+    expect(rpc).toHaveBeenCalledWith('get_rider_orders')
+    expect(queryCalls.some(call => call.table === 'orders')).toBe(false)
+  })
+
+  it('shows an error, not the fallback, when get_rider_orders fails for another reason', async () => {
+    rpc.mockImplementation((name: string) =>
+      Promise.resolve(
+        name === 'get_rider_orders'
+          ? { data: null, error: { code: '42501', message: 'permission denied' } }
+          : { data: null, error: null },
+      ),
+    )
+    render(<DriverDeliveries />)
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'We could not load your deliveries',
+    )
+    expect(queryCalls.some(call => call.table === 'orders')).toBe(false)
+  })
+
   it.each([
-    {
-      status: 'preparing',
-      label: 'PREPARING',
-      backgroundColor: '#ffedd5',
-      color: '#9a3412',
-    },
-    {
-      status: 'out_for_delivery',
-      label: 'OUT FOR DELIVERY',
-      backgroundColor: '#dbeafe',
-      color: '#1e40af',
-    },
-    {
-      status: 'delivered',
-      label: 'DELIVERED',
-      backgroundColor: '#dcfce7',
-      color: '#166534',
-    },
-    {
-      status: 'cancelled',
-      label: 'CANCELLED',
-      backgroundColor: '#fee2e2',
-      color: '#991b1b',
-    },
-  ])('shows the $label order status in its assigned color', async ({
+    { status: 'preparing', label: 'PREPARING' },
+    { status: 'out_for_delivery', label: 'OUT FOR DELIVERY' },
+    { status: 'delivered', label: 'DELIVERED' },
+    { status: 'cancelled', label: 'CANCELLED' },
+  ])('marks the $label order status with its status semantics', async ({
     status,
     label,
-    backgroundColor,
-    color,
   }) => {
     orderRows[0].status = status
     render(<DriverDeliveries />)
 
-    expect(await screen.findByText(label)).toHaveStyle({
-      backgroundColor,
-      color,
-    })
+    // Colors come from theme tokens per data-status, so they follow light and dark mode.
+    expect(await screen.findByText(label)).toHaveAttribute('data-status', status)
   })
 
   it('sorts by barangay, then requested window and order time', async () => {
@@ -286,8 +295,10 @@ describe('Driver deliveries', () => {
     render(<DriverDeliveries />)
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Permission denied',
+      'We could not load your deliveries',
     )
+    expect(screen.queryByText(/permission denied/i)).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument()
   })
 
   it('records returned containers for the selected delivery', async () => {
@@ -322,7 +333,7 @@ describe('Driver deliveries', () => {
     rpc.mockImplementation((name: string) =>
       name === 'get_returned_containers'
         ? Promise.resolve({ data: 0, error: null })
-        : Promise.resolve({ data: null, error: null }),
+        : Promise.resolve(defaultRpc(name)),
     )
     render(<DriverDeliveries />)
 
@@ -366,7 +377,7 @@ describe('Driver deliveries', () => {
             data: null,
             error: new Error('Delivery has already recorded returns'),
           })
-        : Promise.resolve({ data: null, error: null }),
+        : Promise.resolve(defaultRpc(name)),
     )
     deliveryRows[0].status = 'out_for_delivery'
     orderRows[0].status = 'delivered'
@@ -390,16 +401,17 @@ describe('Driver deliveries', () => {
 
   it('shows returned containers and hides the requested window after delivery', async () => {
     deliveryRows[0].status = 'out_for_delivery'
+    orderRows[0].requested_delivery_window_start = '2026-11-26T08:00:00Z'
     render(<DriverDeliveries />)
 
     expect(
-      await screen.findByText('Requested Delivery Window', { selector: 'dt' }),
+      await screen.findByText('Requested delivery window', { selector: 'dt' }),
     ).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Mark delivered' }))
 
     await waitFor(() => {
       expect(
-        screen.queryByText('Requested Delivery Window', { selector: 'dt' }),
+        screen.queryByText('Requested delivery window', { selector: 'dt' }),
       ).not.toBeInTheDocument()
       expect(screen.queryByRole('link', { name: 'Directions' })).not.toBeInTheDocument()
       expect(
@@ -410,10 +422,11 @@ describe('Driver deliveries', () => {
 
   it('cancels a delivery with a reason and hides delivery-only controls', async () => {
     deliveryRows[0].status = 'out_for_delivery'
+    orderRows[0].requested_delivery_window_start = '2026-11-26T08:00:00Z'
     render(<DriverDeliveries />)
 
     await screen.findByRole('heading', { name: 'Order #ORD-21' })
-    expect(screen.getByText('Requested Delivery Window')).toBeInTheDocument()
+    expect(screen.getByText('Requested delivery window')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Directions' })).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
@@ -421,7 +434,7 @@ describe('Driver deliveries', () => {
     const reasonInput = await screen.findByLabelText(
       'Why is this delivery being cancelled?',
     )
-    expect(screen.queryByText('Requested Delivery Window')).not.toBeInTheDocument()
+    expect(screen.queryByText('Requested delivery window')).not.toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Directions' })).not.toBeInTheDocument()
 
     fireEvent.change(reasonInput, {

@@ -97,6 +97,13 @@ coordinates), `station_payment_details`, and the station phone (`VITE_STATION_PH
 `stations.contact_phone`). Also replace the DPO contact in `src/pages/Privacy.tsx`. In Supabase Auth, turn on
 leaked-password protection, CAPTCHA and email confirmation.
 
+### Email-first registration
+
+Registration emails a verification link that opens `/get-started`, where the customer adds a name and
+password. Apply `20261202100000_complete_signup.sql` after the migrations above. It adds the
+`complete_signup` RPC and makes `profiles.phone` and `profiles.address` optional. In Supabase Auth, add
+`<site>/get-started` and `<site>/reset-password` to the allowed redirect URLs.
+
 The map uses Leaflet and OpenStreetMap tiles by default. Set
 `VITE_MAP_TILE_URL` and `VITE_MAP_TILE_ATTRIBUTION` to use another tile provider.
 Riders share location from the open driver dashboard. Device location requires HTTPS

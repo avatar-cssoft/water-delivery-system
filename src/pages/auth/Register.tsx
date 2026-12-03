@@ -5,7 +5,6 @@ import { LIMITS } from '../../lib/validation/register'
 import { customerLoginDestination, customerLoginPath, DEFAULT_CUSTOMER_DESTINATION } from '../../lib/navigation'
 import { describeSignUpError } from '../../lib/authErrors'
 import { FieldError } from '../../components/Feedback'
-import Wordmark from '../../components/Wordmark'
 
 // Registration step 1: email only. The emailed link opens /get-started, where the
 // customer adds their name and password.
@@ -38,9 +37,14 @@ function Register() {
     }
 
     const privacyBox = form.elements.namedItem('privacyNotice')
-    if (privacyBox instanceof HTMLInputElement && !privacyBox.checked) {
+
+    if (!(privacyBox instanceof HTMLInputElement) || !privacyBox.checked) {
       setError('Please confirm you have read the privacy notice to create an account.')
-      privacyBox.focus()
+
+      if (privacyBox instanceof HTMLInputElement) {
+        privacyBox.focus()
+      }
+
       return
     }
 
@@ -50,13 +54,17 @@ function Register() {
       const redirectUrl = new URL(
         `${import.meta.env.BASE_URL}get-started`,
         window.location.origin,
-      ).href
+      )
+
+      if (destination !== DEFAULT_CUSTOMER_DESTINATION) {
+        redirectUrl.searchParams.set('next', destination)
+      }
 
       const { error: signUpError } = await supabase.auth.signInWithOtp({
         email: cleanEmail,
         options: {
           shouldCreateUser: true,
-          emailRedirectTo: redirectUrl,
+          emailRedirectTo: redirectUrl.href,
           // Read by the profile trigger when the account is completed.
           data: { marketing_sms_opt_in: marketingOptIn },
         },
@@ -78,16 +86,15 @@ function Register() {
   if (sentEmail) {
     return (
       <main className="page page-column auth register">
-        <Wordmark />
         <div className="form-card auth">
           <h1>Check your email</h1>
 
           <div role="status">
-            <p>We've sent a verification link to <strong>{sentEmail}</strong>.</p>
+            <p>We’ve sent a verification link to <strong>{sentEmail}</strong>.</p>
             <p>Open the link to verify your email and finish setting up your account.</p>
           </div>
 
-          <p>Didn't receive it? Check your spam or junk folder.</p>
+          <p>Didn’t receive it? Check your spam or junk folder.</p>
 
           <button
             type="button"
@@ -95,6 +102,7 @@ function Register() {
             onClick={() => {
               setSentEmail('')
               setError('')
+              setMarketingOptIn(false)
             }}
           >
             Use a different email
@@ -110,21 +118,24 @@ function Register() {
 
   return (
     <main className="page page-column auth register">
-      <Wordmark />
       <div className="form-card auth">
         <h1>Create an account</h1>
-        <p>Enter your email. We'll send a link to verify it, then you'll add your name and password.</p>
+        <p>Enter your email. We’ll send a link to verify it, then you’ll add your name and password.</p>
+        <ol className="auth-steps" aria-label="Sign-up steps">
+          <li aria-current="step">1 · Email</li>
+          <li>2 · Verify</li>
+          <li>3 · Name and password</li>
+        </ol>
 
         <form onSubmit={handleRegister} noValidate>
           <div className="field field-wide">
-            <label htmlFor="email">Email Address *</label>
+            <label htmlFor="email">Email address</label>
             <input
               id="email"
               name="email"
               type="email"
               inputMode="email"
               autoComplete="email"
-              placeholder="Enter your email address"
               maxLength={LIMITS.email.max}
               value={email}
               onChange={(e) => setEmail(e.target.value)}
@@ -138,9 +149,15 @@ function Register() {
           <fieldset>
             <legend>Privacy</legend>
             <div className="checkbox-field">
-              <input id="privacyNotice" name="privacyNotice" type="checkbox" required />
+              <input
+                id="privacyNotice"
+                name="privacyNotice"
+                type="checkbox"
+                disabled={loading}
+                required
+              />
               <label htmlFor="privacyNotice">
-                I have read the <Link to="/privacy" target="_blank" rel="noreferrer">privacy notice</Link> and agree that Avatar uses my details to deliver my orders. *
+                I have read the <Link to="/privacy" target="_blank" rel="noreferrer">privacy notice</Link> and agree that Avatar uses my details to deliver my orders.
               </label>
             </div>
             <div className="checkbox-field">
@@ -149,9 +166,10 @@ function Register() {
                 name="marketingSms"
                 type="checkbox"
                 checked={marketingOptIn}
+                disabled={loading}
                 onChange={(event) => setMarketingOptIn(event.target.checked)}
               />
-              <label htmlFor="marketingSms">Text me promotions and offers. This is optional and you can turn it off any time.</label>
+              <label htmlFor="marketingSms">Text me offers once I add a phone number (optional). You can turn this off any time in Settings.</label>
             </div>
           </fieldset>
 

@@ -148,25 +148,25 @@ function getPhoneDigits(phone: string | null) {
   // Show loading and error states before rendering the profile.
   if (loading) {
     return (
-      <div className="page page-narrow">
+      <main className="page page-narrow">
         <Skeleton label="Loading account..." />
-      </div>
+      </main>
     )
   }
 
   if (error && !profile) {
     return (
-      <div className="page page-narrow">
-        <ErrorCard message={`Error: ${error}`} onRetry={() => window.location.reload()} />
-      </div>
+      <main className="page page-narrow">
+        <ErrorCard message={"We couldn’t load your account. Check your connection and try again."} onRetry={() => window.location.reload()} />
+      </main>
     )
   }
 
   if (!profile) {
     return (
-      <div className="page page-narrow">
+      <main className="page page-narrow">
         <ErrorCard message="Profile not found." />
-      </div>
+      </main>
     )
   }
 
@@ -326,8 +326,8 @@ function getPhoneDigits(phone: string | null) {
 
 
   return (
-    <div className="page page-narrow account-page stack">
-      <h1>My Account</h1>
+    <main className="page page-narrow account-page stack">
+      <h1>My account</h1>
 
       {error && <ErrorCard message={error} />}
       {/* Profile View Mode (before editing) */}
@@ -363,7 +363,7 @@ function getPhoneDigits(phone: string | null) {
             </dl>
             <div className="card-section border-t border-(--rule)">
               <button type="button" className="btn btn-secondary btn-block" onClick={handleEdit}>
-                Edit Profile
+                Edit profile
               </button>
             </div>
           </section>
@@ -388,7 +388,7 @@ function getPhoneDigits(phone: string | null) {
             onSubmit={(event) => event.preventDefault()}
           >
             <div>
-              <label htmlFor="first_name">First Name</label>
+              <label htmlFor="first_name">First name</label>
               <input
                 id="first_name"
                 type="text"
@@ -404,7 +404,7 @@ function getPhoneDigits(phone: string | null) {
             </div>
 
             <div>
-              <label htmlFor="middle_initial">Middle Initial (optional)</label>
+              <label htmlFor="middle_initial">Middle initial (optional)</label>
               <input
                 id="middle_initial"
                 type="text"
@@ -427,7 +427,7 @@ function getPhoneDigits(phone: string | null) {
             </div>
 
             <div>
-              <label htmlFor="last_name">Last Name</label>
+              <label htmlFor="last_name">Last name</label>
               <input
                 id="last_name"
                 type="text"
@@ -469,7 +469,7 @@ function getPhoneDigits(phone: string | null) {
             </div>
 
             <div>
-              <label htmlFor="primary-address">Primary Address</label>
+              <label htmlFor="primary-address">Primary address</label>
               <input
                 id="primary-address"
                 className="profile-readonly-address"
@@ -481,7 +481,7 @@ function getPhoneDigits(phone: string | null) {
               <div className="address-input-row">
                 {hasChanges ? (
                   <span className="address-logbook-disabled">
-                    Save changes to open Address Logbook
+                    Save changes to open address logbook
                   </span>
                 ) : (
                   <Link className="btn-text" to="/account/address-logbook">
@@ -516,7 +516,7 @@ function getPhoneDigits(phone: string | null) {
                 }
                 onClick={() => void handleSave()}
               >
-                {saving ? 'Saving...' : 'Save Changes'}
+                {saving ? 'Saving...' : 'Save changes'}
               </button>
             </div>
             {(message || cooldownSeconds > 0) && (
@@ -537,7 +537,7 @@ function getPhoneDigits(phone: string | null) {
         </div>
       )}
 
-    </div>
+    </main>
   )
 }
 

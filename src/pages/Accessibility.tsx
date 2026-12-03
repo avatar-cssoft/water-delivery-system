@@ -11,7 +11,7 @@ export default function Accessibility() {
   } = useAccessibilityPreferences()
 
   return (
-    <section className="page page-narrow accessibility-page stack">
+    <main className="page page-narrow accessibility-page stack">
       <div>
         <h1>Accessibility</h1>
         <p>Make the pages easier to read.</p>
@@ -108,6 +108,6 @@ export default function Accessibility() {
           Back to Settings
         </Link>
       </div>
-    </section>
+    </main>
   )
 }

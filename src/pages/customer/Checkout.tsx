@@ -82,6 +82,28 @@ function checkoutRequestId(userId: string, fingerprint: string): string {
   return id
 }
 
+function lastPaymentKey(userId: string): string {
+  return `water_delivery_last_payment_${userId}`
+}
+
+// The method used on this device's last order, so a repeat order starts where the last one ended.
+function rememberedPayment(userId: string): PaymentMethod | null {
+  try {
+    const stored = window.localStorage.getItem(lastPaymentKey(userId))
+    return PAYMENT_METHODS.some(method => method.id === stored) ? stored as PaymentMethod : null
+  } catch {
+    return null
+  }
+}
+
+function rememberPayment(userId: string, method: PaymentMethod) {
+  try {
+    window.localStorage.setItem(lastPaymentKey(userId), method)
+  } catch {
+    // Remembering is a convenience; the order is already placed.
+  }
+}
+
 function forgetCheckoutRequest(userId: string) {
   try {
     window.sessionStorage.removeItem(checkoutRequestStorageKey(userId))
@@ -99,6 +121,8 @@ export default function Checkout() {
   const [pointNeedsReview, setPointNeedsReview] = useState(false)
   const [problems, setProblems] = useState<Partial<Record<Field, string>>>({})
   const deliveryEdited = useRef(false)
+  const paymentTouched = useRef(false)
+  const [editingAddress, setEditingAddress] = useState(false)
   const submitting = useRef(false)
 
   const confirmationHeading = useRef<HTMLHeadingElement>(null)
@@ -139,6 +163,10 @@ export default function Checkout() {
   const serves = !barangay.trim() || stationServes(station, barangay)
   const suggestions = useMemo(() => matchingBarangays(station, barangay).slice(0, 8), [station, barangay])
 
+  const selectedSaved = addresses.find(item => item.id === selectedAddressId)
+  // A chosen saved address shows as a summary; its fields open on demand or when something is wrong.
+  const showFields = !selectedSaved || editingAddress
+
   const pointOutside = point ? pinOutsideBaguio(point) : false
   const pinDistance = point && barangay.trim() ? pinDistanceFromBarangay(station, barangay, point) : null
   const pinMismatch = pinDistance !== null && pinDistance > PIN_MISMATCH_KM
@@ -177,6 +205,8 @@ export default function Checkout() {
           return
         }
         setAuthState({ userId: user.id })
+        const lastPayment = rememberedPayment(user.id)
+        if (lastPayment && !paymentTouched.current) setPayment(lastPayment)
         void fetchPaymentDetails().then(details => {
           if (!cancelled) setPaymentDetails(details)
         })
@@ -281,6 +311,7 @@ export default function Checkout() {
   function handleAddressSelection(id: string) {
     deliveryEdited.current = true
     setSelectedAddressId(id)
+    setEditingAddress(false)
     setAddressProblem('')
     setProblems({})
     setPointNeedsReview(false)
@@ -327,6 +358,8 @@ export default function Checkout() {
     setError('')
     setStockProductId(null)
     if (found) {
+      // The field with the problem has to be on screen to be fixed.
+      setEditingAddress(true)
       setProblems({ [found.field]: found.message })
       if (found.field === 'address') setAddressProblem(found.message)
       focusField(found.field)
@@ -382,7 +415,10 @@ export default function Checkout() {
           setAuthState('guest')
           return
         }
-        if (failure.kind === 'zone') setProblems({ barangay: failure.message })
+        if (failure.kind === 'zone') {
+          setEditingAddress(true)
+          setProblems({ barangay: failure.message })
+        }
         setStockProductId(failure.productId ?? null)
         setError(failure.message)
         focusField(failure.kind === 'zone' ? 'barangay' : 'order')
@@ -398,6 +434,7 @@ export default function Checkout() {
         clearCart()
         forgetCheckoutRequest(authState.userId)
       }
+      rememberPayment(authState.userId, payment)
       setPlacedOrder({
         id: order.id,
         reference: order.order_reference,
@@ -436,6 +473,11 @@ export default function Checkout() {
         <div className="card confirmation">
           <Stamp state="active" size={112} land />
           <h1 ref={confirmationHeading} tabIndex={-1}>Order placed</h1>
+          <p className="confirmation-next">
+            {placedOrder.method === 'cod'
+              ? 'The station has your order. Track it to see when the rider is on the way.'
+              : 'The station has your order. Send your payment reference below so it can confirm payment, then track the order here.'}
+          </p>
           <label htmlFor="placed-order-reference">Order reference number</label>
           <div className="checkout-reference-row">
             <input
@@ -469,9 +511,16 @@ export default function Checkout() {
             details={paymentDetails}
           />
           <div className="actions">
-            <Link className="btn" to={`/orders/${placedOrder.id}/track`}>Track this order</Link>
-            <Link className="btn btn-secondary" to="/stations">Back to stations</Link>
-            {station.phone && <a className="btn btn-secondary" href={`tel:${station.phone}`}>Call the station</a>}
+            <Link
+              className={placedOrder.method === 'cod' ? 'btn' : 'btn btn-secondary'}
+              to={`/orders/${placedOrder.id}/track`}
+            >
+              Track this order
+            </Link>
+            <div className="confirmation-more">
+              <Link className="btn-text" to="/stations">Back to stations</Link>
+              {station.phone && <a className="btn-text" href={`tel:${station.phone}`}>Call the station</a>}
+            </div>
           </div>
         </div>
       </main>
@@ -479,7 +528,7 @@ export default function Checkout() {
   }
 
   const submitLabel = loading
-    ? 'Placing Order...'
+    ? 'Placing order...'
     : !online
       ? 'Offline: reconnect to order'
       : `Place order · ${formatPrice(quote.total)}`
@@ -574,8 +623,30 @@ export default function Checkout() {
 
               {loadingAddresses && <Skeleton label="Loading saved addresses..." rows={1} />}
 
+              {selectedSaved && !editingAddress && (
+                <div className="address-summary">
+                  <p>
+                    <strong>{selectedSaved.label || 'Saved address'}</strong>
+                    {barangay.trim() && <> · {barangay.trim()}</>}
+                    {landmark.trim() && <> · {landmark.trim()}</>}
+                  </p>
+                  {instructions.trim() && <p className="muted-note">{instructions.trim()}</p>}
+                  <p className="muted-note">{point ? 'Drop-off pin set.' : 'No drop-off pin.'}</p>
+                  <button
+                    type="button"
+                    className="btn-text justify-self-start"
+                    aria-expanded="false"
+                    aria-controls="checkout-address-fields"
+                    onClick={() => setEditingAddress(true)}
+                  >
+                    Edit this address
+                  </button>
+                </div>
+              )}
+              {showFields && (
+                <div id="checkout-address-fields" className="stack">
               <div className="field">
-                <label htmlFor="delivery-address">Delivery Address</label>
+                <label htmlFor="delivery-address">Delivery address</label>
                 <textarea
                   id="delivery-address"
                   value={address}
@@ -633,6 +704,20 @@ export default function Checkout() {
                 />
               </div>
               <div className="field">
+                <label htmlFor="checkout-delivery-instructions">Delivery instructions (optional)</label>
+                <input
+                  id="checkout-delivery-instructions"
+                  value={instructions}
+                  maxLength={500}
+                  onChange={event => {
+                    deliveryEdited.current = true
+                    setInstructions(event.target.value)
+                  }}
+                />
+              </div>
+                </div>
+              )}
+              <div className="field">
                 <label htmlFor="delivery-floors">Floors up from the ground</label>
                 <input
                   id="delivery-floors"
@@ -649,25 +734,13 @@ export default function Checkout() {
                 <p id="delivery-floors-hint" className="muted-note">Use 0 for ground level or if there’s a lift. Stairs can add a fee.</p>
                 {problems.floors && <FieldError id="delivery-floors-problem">{problems.floors}</FieldError>}
               </div>
-              <div className="field">
-                <label htmlFor="checkout-delivery-instructions">Delivery instructions (optional)</label>
-                <input
-                  id="checkout-delivery-instructions"
-                  value={instructions}
-                  maxLength={500}
-                  onChange={event => {
-                    deliveryEdited.current = true
-                    setInstructions(event.target.value)
-                  }}
-                />
-              </div>
               {pointNeedsReview && <div className="notice notice-attention"><p>Check that the drop-off pin still matches your edited address.</p></div>}
-              <DropoffPicker key={selectedAddressId} point={point} onChange={value => {
+              {showFields && <DropoffPicker key={selectedAddressId} point={point} onChange={value => {
                 deliveryEdited.current = true
                 setPoint(value)
                 setPointNeedsReview(false)
                 setAddressProblem('')
-              }} />
+              }} />}
               {pointOutside && (
                 <div className="notice notice-attention">
                   <p role="status">Your pin is outside Baguio City. Move it if that’s a mistake. We’ll use your written address either way.</p>
@@ -698,7 +771,7 @@ export default function Checkout() {
                         name="payment-method"
                         value={method.id}
                         checked={payment === method.id}
-                        onChange={() => setPayment(method.id)}
+                        onChange={() => { paymentTouched.current = true; setPayment(method.id) }}
                       />
                       <span>
                         <strong>{method.label}</strong>

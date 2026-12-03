@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
 import { supabase } from '../../../lib/supabase'
-import { appPath } from '../../../lib/navigation'
+import { Skeleton } from '../../../components/Feedback'
+import StaffPage from '../../../components/StaffPage'
 
 type Employee = {
   id: string
@@ -14,9 +16,11 @@ type Employee = {
 }
 
 function Employee() {
+  const navigate = useNavigate()
   const [employees, setEmployees] = useState<Employee[]>([])
   const [search, setSearch] = useState('')
   const [loading, setLoading] = useState(true)
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null)
   const [error, setError] = useState('')
   const [redirect, setRedirect] = useState(false)
 
@@ -90,10 +94,8 @@ function Employee() {
   }, [])
 
   useEffect(() => {
-    if (redirect) {
-      window.location.href = appPath('/')
-    }
-  }, [redirect])
+    if (redirect) navigate('/', { replace: true })
+  }, [redirect, navigate])
 
   const getFilteredEmployees = () => {
     const searchText = search.toLowerCase()
@@ -124,13 +126,7 @@ function Employee() {
   }
 
   const handleDelete = async (id: string) => {
-    const confirmed = window.confirm(
-      'Are you sure you want to delete this employee?',
-    )
-
-    if (!confirmed) {
-      return
-    }
+    setConfirmDeleteId(null)
 
     const { error: deleteError } = await supabase
       .from('profiles')
@@ -155,44 +151,43 @@ function Employee() {
     getFilteredEmployees()
 
   if (loading) {
-    return <p>Loading employees...</p>
+    return <StaffPage title="Employees"><Skeleton label="Loading employees..." rows={3} /></StaffPage>
   }
 
   return (
-    <div>
-      <h1>Employee Management</h1>
+    <StaffPage
+      title="Employees"
+      description="Add, edit or remove staff and delivery riders."
+      actions={
+        <>
+          <Link className="btn btn-secondary" to="/admin">
+            Back to admin
+          </Link>
+          <Link className="btn" to="/admin/employees/add">
+            Add employee
+          </Link>
+        </>
+      }
+    >
+      {error && <div className="notice notice-error"><p role="alert">{error}</p></div>}
 
-      {error && <p>{error}</p>}
-
-      <button
-        type="button"
-        onClick={() => {
-          window.location.href =
-            appPath('/admin/employees/add')
-        }}
-      >
-        Add Employee
-      </button>
-
-      <br />
-      <br />
-
+      <div className="staff-filters">
       <input
-        type="text"
+        type="search"
+        aria-label="Search employees"
         placeholder="Search employees..."
         value={search}
         onChange={(e) =>
           setSearch(e.target.value)
         }
       />
-
-      <br />
-      <br />
+      </div>
 
       {filteredEmployees.length === 0 ? (
         <p>No employees found.</p>
       ) : (
-        <table>
+        <div className="table-wrap">
+        <table className="data-table">
           <thead>
             <tr>
               <th>Name</th>
@@ -216,57 +211,59 @@ function Employee() {
                   </td>
 
                   <td>
-                    {employee.phone || 'N/A'}
+                    {employee.phone || '—'}
                   </td>
 
                   <td>
-                    {employee.address || 'N/A'}
+                    {employee.address || '—'}
                   </td>
 
                   <td>
-                    {employee.department ||
-                      'Not assigned'}
+                    {employee.department || '—'}
                   </td>
 
                   <td>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        window.location.href = appPath(`/admin/employees/edit?id=${employee.id}`)
-                      }}
-                    >
-                      Edit
-                    </button>
-
-                    {' '}
-
-                    <button
-                      type="button"
-                      onClick={() =>
-                        handleDelete(employee.id)
-                      }
-                    >
-                      Delete
-                    </button>
+                    {confirmDeleteId === employee.id ? (
+                      <div className="confirm-inline" role="group" aria-label={`Delete ${employee.first_name} ${employee.last_name}`}>
+                        <p>Delete {employee.first_name} {employee.last_name}? This cannot be undone.</p>
+                        <button
+                          type="button"
+                          className="btn btn-danger-solid"
+                          onClick={() => handleDelete(employee.id)}
+                        >
+                          Yes, delete
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-secondary"
+                          onClick={() => setConfirmDeleteId(null)}
+                        >
+                          Keep employee
+                        </button>
+                      </div>
+                    ) : (
+                      <div className="actions">
+                        <Link className="btn btn-secondary" to={`/admin/employees/edit?id=${employee.id}`}>
+                          Edit
+                        </Link>
+                        <button
+                          type="button"
+                          className="btn btn-secondary btn-danger"
+                          onClick={() => setConfirmDeleteId(employee.id)}
+                        >
+                          Delete
+                        </button>
+                      </div>
+                    )}
                   </td>
                 </tr>
               ),
             )}
           </tbody>
         </table>
+        </div>
       )}
-
-      <br />
-
-      <button
-        type="button"
-        onClick={() => {
-          window.location.href = appPath('/admin')
-        }}
-      >
-        Back to Admin
-      </button>
-    </div>
+    </StaffPage>
   )
 }
 

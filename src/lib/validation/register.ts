@@ -30,7 +30,9 @@ export const LIMITS = {
   // Longest accepted mobile spelling: "+63 912 345 6789" plus some extra spacing.
   phone: { max: 20 },
   email: { max: 254 },
-  // Supabase Auth requires at least 8; bcrypt ignores anything past 15 bytes.
+  // Supabase Auth requires at least 8. bcrypt only uses the first 72 bytes, so the cap of 16
+  // is a product choice, not a hash limit; the team has not yet decided whether to raise
+  // it. password.ts imports these limits, so this is the single place to change them.
   password: { min: 8, max: 16 },
 } as const
 

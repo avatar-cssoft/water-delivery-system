@@ -3,15 +3,17 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import AdminOrders from './Orders'
 
-const { getUser, from } = vi.hoisted(() => ({
+const { getUser, from, rpc } = vi.hoisted(() => ({
   getUser: vi.fn(),
   from: vi.fn(),
+  rpc: vi.fn(),
 }))
 
 vi.mock('../../lib/supabase', () => ({
   supabase: {
     auth: { getUser },
     from,
+    rpc,
   },
 }))
 
@@ -64,6 +66,7 @@ let existingAssignments: {
 let insertedAssignment: Record<string, unknown> | null
 let updatedAssignment: Record<string, unknown> | null
 let queryFilters: unknown[][]
+let deletedFrom: string[]
 
 function renderAtOrders() {
   render(
@@ -90,9 +93,18 @@ describe('Admin order assignment', () => {
     updatedAssignment = null
     queryFilters = []
 
+    deletedFrom = []
+    rpc.mockReset().mockResolvedValue({ data: null, error: null })
+
     from.mockReset()
     from.mockImplementation((table: string) => {
       const query = {
+        delete: vi.fn(() => ({
+          eq: vi.fn(async () => {
+            deletedFrom.push(table)
+            return { error: null }
+          }),
+        })),
         select: vi.fn(() => query),
         eq: vi.fn((...args: unknown[]) => {
           queryFilters.push(args)
@@ -162,7 +174,7 @@ describe('Admin order assignment', () => {
     renderAtOrders()
 
     expect(
-      await screen.findByRole('heading', { name: 'Assign Orders to Riders' }),
+      await screen.findByRole('heading', { name: 'Orders' }),
     ).toBeInTheDocument()
     expect(screen.getByText('1 Delivery Road')).toBeInTheDocument()
     expect(screen.getByText('2 Water Street')).toBeInTheDocument()
@@ -177,7 +189,7 @@ describe('Admin order assignment', () => {
   it('opens a searchable picker with riders listed by their complete available names', async () => {
     renderAtOrders()
 
-    const orderRow = (await screen.findByRole('cell', { name: '#21' })).closest(
+    const orderRow = (await screen.findByText('#21')).closest(
       'tr',
     )!
     fireEvent.click(within(orderRow).getByRole('button', { name: 'Assign' }))
@@ -199,7 +211,7 @@ describe('Admin order assignment', () => {
     }))
     renderAtOrders()
 
-    const orderRow = (await screen.findByRole('cell', { name: '#21' })).closest(
+    const orderRow = (await screen.findByText('#21')).closest(
       'tr',
     )!
     fireEvent.click(within(orderRow).getByRole('button', { name: 'Assign' }))
@@ -230,7 +242,7 @@ describe('Admin order assignment', () => {
   it('renders the assignment picker as a fixed page overlay and closes it on outside interaction', async () => {
     renderAtOrders()
 
-    const orderRow = (await screen.findByRole('cell', { name: '#21' })).closest(
+    const orderRow = (await screen.findByText('#21')).closest(
       'tr',
     )!
     fireEvent.click(within(orderRow).getByRole('button', { name: 'Assign' }))
@@ -255,7 +267,7 @@ describe('Admin order assignment', () => {
   it('keeps the picker beside an assignment button near the bottom of the viewport', async () => {
     renderAtOrders()
 
-    const orderRow = (await screen.findByRole('cell', { name: '#21' })).closest(
+    const orderRow = (await screen.findByText('#21')).closest(
       'tr',
     )!
     const assignButton = within(orderRow).getByRole('button', { name: 'Assign' })
@@ -282,7 +294,7 @@ describe('Admin order assignment', () => {
   it('assigns an unassigned order to the selected rider', async () => {
     renderAtOrders()
 
-    const orderRow = (await screen.findByRole('cell', { name: '#21' })).closest(
+    const orderRow = (await screen.findByText('#21')).closest(
       'tr',
     )!
     fireEvent.click(within(orderRow).getByRole('button', { name: 'Assign' }))
@@ -311,7 +323,7 @@ describe('Admin order assignment', () => {
 
     renderAtOrders()
 
-    const orderRow = (await screen.findByRole('cell', { name: '#21' })).closest(
+    const orderRow = (await screen.findByText('#21')).closest(
       'tr',
     )!
     expect(within(orderRow).getByText('Driver, R. M.')).toBeInTheDocument()
@@ -343,7 +355,7 @@ describe('Admin order assignment', () => {
 
     renderAtOrders()
 
-    const orderRow = (await screen.findByRole('cell', { name: '#21' })).closest(
+    const orderRow = (await screen.findByText('#21')).closest(
       'tr',
     )!
     fireEvent.click(within(orderRow).getByRole('button', { name: 'Assign' }))
@@ -371,7 +383,7 @@ describe('Admin order assignment', () => {
 
     renderAtOrders()
 
-    const orderRow = (await screen.findByRole('cell', { name: '#21' })).closest(
+    const orderRow = (await screen.findByText('#21')).closest(
       'tr',
     )!
     fireEvent.click(
@@ -390,5 +402,78 @@ describe('Admin order assignment', () => {
       status: 'unassigned',
     })
     expect(within(orderRow).getByText('Unassigned')).toBeInTheDocument()
+  })
+
+  it('shows status tabs with counts and filters the list', async () => {
+    renderAtOrders()
+
+    await screen.findByText('#21')
+    const group = screen.getByRole('group', { name: 'Filter by status' })
+    expect(within(group).getByRole('radio', { name: /^All\s*2$/ })).toBeChecked()
+    expect(within(group).getByRole('radio', { name: /^Pending\s*1$/ })).toBeInTheDocument()
+    expect(within(group).getByRole('radio', { name: /^Preparing\s*1$/ })).toBeInTheDocument()
+    expect(within(group).getByRole('radio', { name: /^Delivered\s*0$/ })).toBeInTheDocument()
+
+    fireEvent.click(within(group).getByRole('radio', { name: /^Preparing/ }))
+    expect(screen.queryByText('#21')).not.toBeInTheDocument()
+    expect(screen.getByText('#22')).toBeInTheDocument()
+    expect(screen.getByText('Showing 1 of 1 orders.')).toBeInTheDocument()
+  })
+
+  it('keeps Remove out of the row and behind Details with an inline confirm', async () => {
+    renderAtOrders()
+
+    const orderRow = (await screen.findByText('#21')).closest('tr')!
+    expect(within(orderRow).queryByRole('button', { name: /remove/i })).not.toBeInTheDocument()
+
+    fireEvent.click(within(orderRow).getByRole('button', { name: 'Show details for order #21' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Remove order' }))
+    const confirm = screen.getByRole('group', { name: 'Remove order #21' })
+    expect(within(confirm).getByRole('button', { name: 'Yes, remove' })).toBeInTheDocument()
+    fireEvent.click(within(confirm).getByRole('button', { name: 'Keep order' }))
+    expect(screen.getByRole('button', { name: 'Remove order' })).toBeInTheDocument()
+  })
+
+  async function removeOrder21() {
+    renderAtOrders()
+    const orderRow = (await screen.findByText('#21')).closest('tr')!
+    fireEvent.click(within(orderRow).getByRole('button', { name: 'Show details for order #21' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Remove order' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Yes, remove' }))
+  }
+
+  it('removes an order through the admin_delete_order rpc and shows it as Cancelled', async () => {
+    await removeOrder21()
+
+    expect(await screen.findByText(/Order #21 removed/)).toBeInTheDocument()
+    expect(rpc).toHaveBeenCalledWith('admin_delete_order', { p_order_id: 21 })
+    expect(deletedFrom).toEqual([])
+    const group = screen.getByRole('group', { name: 'Filter by status' })
+    expect(within(group).getByRole('radio', { name: /^Cancelled\s*1$/ })).toBeInTheDocument()
+    expect(within(group).getByRole('radio', { name: /^All\s*2$/ })).toBeInTheDocument()
+  })
+
+  it('falls back to the two-step delete while the migration is not applied', async () => {
+    rpc.mockResolvedValue({
+      data: null,
+      error: { code: 'PGRST202', message: 'Could not find the function' },
+    })
+    await removeOrder21()
+
+    expect(await screen.findByText('Order #21 removed.')).toBeInTheDocument()
+    expect(deletedFrom).toEqual(['deliveries', 'orders'])
+    expect(screen.queryByText('#21')).not.toBeInTheDocument()
+  })
+
+  it('shows a friendly message when the rpc refuses a delivered order', async () => {
+    rpc.mockResolvedValue({
+      data: null,
+      error: { code: '22023', message: 'A delivered order cannot be removed.' },
+    })
+    await removeOrder21()
+
+    expect(await screen.findByText('A delivered order cannot be removed.')).toBeInTheDocument()
+    expect(deletedFrom).toEqual([])
+    expect(screen.getByText('#21')).toBeInTheDocument()
   })
 })

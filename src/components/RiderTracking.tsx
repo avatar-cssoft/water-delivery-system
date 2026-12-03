@@ -70,19 +70,18 @@ export default function RiderTracking({ id, status, onStatus, cancelButton }: {
   }
 
   return <div className="delivery-panel">
-    {status === 'assigned' && <>
-      <button type="button" disabled={busy} onClick={() => void transition('out_for_delivery')}>Start delivery</button>
-      {cancelButton}
-    </>}
-    {active && <>
+    {status === 'assigned' && <div className="delivery-actions">
+      <button type="button" className="btn" disabled={busy} onClick={() => void transition('out_for_delivery')}>Start delivery</button>
+    </div>}
+    {active && <div className="delivery-actions">
+      <button type="button" className="btn" disabled={busy} onClick={() => void transition('delivered')}>Mark delivered</button>
       <button className="btn btn-secondary" type="button" disabled={busy} onClick={() => {
         if (sharing) void stopSharing()
         else if (navigator.geolocation) { setSharing(true); setMessage('Waiting for device location…') }
         else setMessage('Device location is unavailable.')
       }}>{sharing ? 'Stop sharing location' : 'Share location for this delivery'}</button>
-      <button type="button" disabled={busy} onClick={() => void transition('delivered')}>Mark delivered</button>
-      {cancelButton}
-    </>}
+    </div>}
     {message && <p role="status">{message}</p>}
+    {cancelButton && <div className="delivery-danger">{cancelButton}</div>}
   </div>
 }

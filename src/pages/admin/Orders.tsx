@@ -3,13 +3,16 @@ import {
   useEffect,
   useRef,
   useState,
-  type CSSProperties,
 } from 'react'
 import { createPortal } from 'react-dom'
 import { Navigate } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
+import { isMissingFunction } from '../../lib/supabaseErrors'
 import DispatchMap from '../../components/DispatchMap'
 import PaymentReview from '../../components/PaymentReview'
+import { Skeleton } from '../../components/Feedback'
+import StaffPage from '../../components/StaffPage'
+import StaffAddress from '../../components/StaffAddress'
 
 type DeliveryEmployee = {
   id: string
@@ -56,6 +59,16 @@ type PickerPosition = {
 const NO_RIDER = '__none__'
 const PICKER_WIDTH = 300
 
+const PAGE_SIZE = 25
+
+const STATUS_LABELS: Record<string, string> = {
+  pending: 'Pending',
+  preparing: 'Preparing',
+  out_for_delivery: 'Out for delivery',
+  delivered: 'Delivered',
+  cancelled: 'Cancelled',
+}
+
 const ORDER_STATUSES = [
   'pending',
   'preparing',
@@ -76,53 +89,6 @@ function getPickerPosition(anchor: HTMLElement): PickerPosition {
   const top = Math.min(Math.max(8, bounds.top), window.innerHeight - 8)
 
   return { top, left }
-}
-
-function getRiderOptionStyle(selected: boolean): CSSProperties {
-  return {
-    width: '100%',
-    padding: '6px 10px',
-    border: `1px solid ${selected ? 'var(--accent)' : 'var(--border)'}`,
-    borderRadius: '6px',
-    background: selected ? 'var(--surface)' : 'transparent',
-    color: selected ? 'var(--accent)' : 'var(--text)',
-    textAlign: 'left',
-    font: 'inherit',
-    cursor: 'pointer',
-  }
-}
-
-const styles: Record<string, CSSProperties> = {
-  secondaryButton: {
-    padding: '9px 14px',
-    border: '1px solid var(--border)',
-    borderRadius: '6px',
-    background: 'var(--surface)',
-    color: 'var(--text)',
-    font: 'inherit',
-    fontWeight: 600,
-    cursor: 'pointer',
-  },
-  unassignedButton: {
-    padding: '9px 14px',
-    border: '1px solid var(--danger)',
-    borderRadius: '6px',
-    background: 'transparent',
-    color: 'var(--danger)',
-    font: 'inherit',
-    fontWeight: 600,
-    cursor: 'pointer',
-  },
-  deleteButton: {
-    padding: '9px 14px',
-    border: '1px solid var(--danger)',
-    borderRadius: '6px',
-    background: 'var(--danger)',
-    color: '#ffffff',
-    font: 'inherit',
-    fontWeight: 600,
-    cursor: 'pointer',
-  },
 }
 
 function getRiderDisplayName(employee: DeliveryEmployee) {
@@ -168,6 +134,8 @@ export default function Orders() {
 
   const [searchTerm, setSearchTerm] = useState('')
   const [statusFilter, setStatusFilter] = useState('all')
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE)
+  const [mapOpen, setMapOpen] = useState(false)
 
   const pickerRef = useRef<HTMLDivElement>(null)
 
@@ -177,23 +145,31 @@ export default function Orders() {
 
   const [updatingOrderId, setUpdatingOrderId] = useState<number | null>(null)
   const [deletingOrderId, setDeletingOrderId] = useState<number | null>(null)
+  const [expandedId, setExpandedId] = useState<number | null>(null)
+  const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null)
 
-  // Filter orders using the search bar and status dropdown.
-  const filteredOrders = orders.filter((order) => {
-    const search = searchTerm.trim().toLowerCase()
-
-    const matchesSearch =
+  // Search narrows the list; the status tabs count what the search leaves.
+  const search = searchTerm.trim().toLowerCase()
+  const searchedOrders = orders.filter(
+    (order) =>
       search === '' ||
       String(order.id).includes(search) ||
       (order.delivery_address ?? '').toLowerCase().includes(search) ||
       (order.customer_phone ?? '').toLowerCase().includes(search) ||
-      (order.customer_name ?? '').toLowerCase().includes(search)
+      (order.customer_name ?? '').toLowerCase().includes(search),
+  )
 
-    const matchesStatus =
-      statusFilter === 'all' || order.status === statusFilter
+  const statusCounts: Record<string, number> = { all: searchedOrders.length }
+  for (const order of searchedOrders) {
+    statusCounts[order.status] = (statusCounts[order.status] ?? 0) + 1
+  }
 
-    return matchesSearch && matchesStatus
-  })
+  const filteredOrders =
+    statusFilter === 'all'
+      ? searchedOrders
+      : searchedOrders.filter((order) => order.status === statusFilter)
+
+  const visibleOrders = filteredOrders.slice(0, visibleCount)
 
   // Close the rider picker when clicking outside or scrolling.
   useEffect(() => {
@@ -462,44 +438,60 @@ export default function Orders() {
     }
   }
 
-  // Delete an order and its delivery assignment.
+  // Remove an order: a soft cancel ("Removed by admin") done in one database call.
   async function deleteOrder(orderId: number) {
-    const confirmed = window.confirm(
-      `Are you sure you want to delete order #${orderId}? This action cannot be undone.`,
-    )
-
-    if (!confirmed) return
+    setConfirmDeleteId(null)
 
     setDeletingOrderId(orderId)
     setError('')
     setMessage('')
 
     try {
-      // Remove associated delivery records first.
-      const { error: deliveryError } = await supabase
-        .from('deliveries')
-        .delete()
-        .eq('order_id', orderId)
+      let hardDeleted = false
+      const { error: rpcError } = await supabase.rpc('admin_delete_order', {
+        p_order_id: orderId,
+      })
 
-      if (deliveryError) throw deliveryError
+      if (rpcError) {
+        // TODO: remove this fallback once migration 20261203130000 is applied
+        // everywhere. It is the old two-step hard delete, which is not atomic.
+        if (!isMissingFunction(rpcError)) throw rpcError
 
-      // Delete the order.
-      const { error: orderError } = await supabase
-        .from('orders')
-        .delete()
-        .eq('id', orderId)
+        const { error: deliveryError } = await supabase
+          .from('deliveries')
+          .delete()
+          .eq('order_id', orderId)
 
-      if (orderError) throw orderError
+        if (deliveryError) throw deliveryError
 
+        const { error: orderError } = await supabase
+          .from('orders')
+          .delete()
+          .eq('id', orderId)
+
+        if (orderError) throw orderError
+        hardDeleted = true
+      }
+
+      // The RPC keeps the order as Cancelled; the fallback really deletes it.
       // Update the page without reloading.
       setOrders((current) =>
-        current.filter((order) => order.id !== orderId),
+        hardDeleted
+          ? current.filter((order) => order.id !== orderId)
+          : current.map((order) =>
+              order.id === orderId ? { ...order, status: 'cancelled' } : order,
+            ),
       )
 
       setAssignments((current) => {
-        const updated = { ...current }
-        delete updated[orderId]
-        return updated
+        const existing = current[orderId]
+        if (!existing) return current
+        if (hardDeleted) {
+          const updated = { ...current }
+          delete updated[orderId]
+          return updated
+        }
+        return { ...current, [orderId]: { ...existing, status: 'cancelled' } }
       })
 
       setSelectedRiders((current) => {
@@ -513,12 +505,19 @@ export default function Orders() {
         setPickerAnchor(null)
       }
 
-      setMessage(`Order #${orderId} deleted successfully.`)
+      setMessage(
+        hardDeleted
+          ? `Order #${orderId} removed.`
+          : `Order #${orderId} removed. It now shows as Cancelled.`,
+      )
     } catch (caught) {
+      const text = (caught as { message?: unknown } | null)?.message
       setError(
-        caught instanceof Error
-          ? caught.message
-          : `Could not delete order #${orderId}.`,
+        typeof text === 'string' && /delivered order/i.test(text)
+          ? 'A delivered order cannot be removed.'
+          : typeof text === 'string' && text
+            ? text
+            : `Could not remove order #${orderId}.`,
       )
     } finally {
       setDeletingOrderId(null)
@@ -526,82 +525,58 @@ export default function Orders() {
   }
 
   if (state === 'loading') {
-    return <p>Loading orders and delivery employees...</p>
+    return <StaffPage title="Orders"><Skeleton label="Loading orders and delivery employees..." rows={3} /></StaffPage>
   }
 
   if (state === 'login') return <Navigate to="/login" replace />
   if (state === 'denied') return <Navigate to="/" replace />
 
   return (
-    <section>
-      <h1>Assign Orders to Riders</h1>
-      <p>Choose a Delivery department employee for each order.</p>
-
-      {error && <p role="alert">{error}</p>}
-      {message && <p role="status">{message}</p>}
+    <StaffPage
+      title="Orders"
+      description="See every order and assign a rider from the Delivery department to each one."
+    >
+      {error && <div className="notice notice-error"><p role="alert">{error}</p></div>}
+      {message && <div className="notice notice-success"><p role="status">{message}</p></div>}
 
       {employees.length === 0 && (
         <p>No employees found in the Delivery department.</p>
       )}
 
-      {/* Dispatch map */}
-      {orders.length > 0 && (
-        <DispatchMap orders={orders} assigned={assignments} />
-      )}
-
       {/* Search and status filter */}
-      <div
-        style={{
-          display: 'flex',
-          flexWrap: 'wrap',
-          gap: '12px',
-          alignItems: 'center',
-          margin: '20px 0',
-        }}
-      >
+      <div className="staff-filters">
         <input
           type="search"
           aria-label="Search orders"
           placeholder="Search by order ID, customer, phone, or address..."
           value={searchTerm}
-          onChange={(event) => setSearchTerm(event.target.value)}
-          style={{
-            flex: '1 1 250px',
-            minWidth: '200px',
-            padding: '10px 12px',
-            border: '1px solid var(--border)',
-            borderRadius: '6px',
-            background: 'var(--bg)',
-            color: 'var(--text)',
-            font: 'inherit',
+          onChange={(event) => {
+            setSearchTerm(event.target.value)
+            setVisibleCount(PAGE_SIZE)
           }}
         />
 
-        <select
-          aria-label="Filter by status"
-          value={statusFilter}
-          onChange={(event) => setStatusFilter(event.target.value)}
-          style={{
-            minWidth: '180px',
-            padding: '10px 12px',
-            border: '1px solid var(--border)',
-            borderRadius: '6px',
-            background: 'var(--bg)',
-            color: 'var(--text)',
-            font: 'inherit',
-            cursor: 'pointer',
-          }}
-        >
-          <option value="all">All Statuses</option>
-
-          {ORDER_STATUSES.map((status) => (
-            <option key={status} value={status}>
-              {formatStatus(status).replace(/\b\w/g, (letter) =>
-                letter.toUpperCase(),
-              )}
-            </option>
+        <fieldset className="status-tabs">
+          <legend className="sr-only">Filter by status</legend>
+          {['all', ...ORDER_STATUSES].map((status) => (
+            <label key={status}>
+              <input
+                type="radio"
+                name="order-status"
+                value={status}
+                checked={statusFilter === status}
+                onChange={() => {
+                  setStatusFilter(status)
+                  setVisibleCount(PAGE_SIZE)
+                }}
+              />
+              <span>
+                {status === 'all' ? 'All' : STATUS_LABELS[status]}
+                <span className="status-tab-count">{statusCounts[status] ?? 0}</span>
+              </span>
+            </label>
           ))}
-        </select>
+        </fieldset>
       </div>
 
       {orders.length === 0 ? (
@@ -610,34 +585,26 @@ export default function Orders() {
         <p>No orders match your search or selected status.</p>
       ) : (
         <>
-          <p>
-            Showing {filteredOrders.length} of {orders.length} orders.
+          <p className="staff-count">
+            Showing {visibleOrders.length} of {filteredOrders.length} orders.
           </p>
 
-          <div style={{ width: '100%', overflowX: 'auto' }}>
-            <table
-              style={{
-                width: '100%',
-                borderCollapse: 'collapse',
-              }}
-            >
+          <div className="table-wrap">
+            <table className="data-table">
               <thead>
                 <tr>
                   <th scope="col">Order</th>
-                  <th scope="col">Date</th>
                   <th scope="col">Customer</th>
-                  <th scope="col">Delivery Address</th>
-                  <th scope="col">Customer Phone</th>
+                  <th scope="col">Delivery address</th>
                   <th scope="col">Total</th>
                   <th scope="col">Status</th>
                   <th scope="col">Rider</th>
-                  <th scope="col">Assignment</th>
-                  <th scope="col">Action</th>
+                  <th scope="col">Actions</th>
                 </tr>
               </thead>
 
               <tbody>
-                {filteredOrders.map((order) => {
+                {visibleOrders.map((order) => {
                   const assignment = assignments[order.id]
 
                   const assignedEmployee = employees.find(
@@ -655,41 +622,42 @@ export default function Orders() {
                         id={`dispatch-order-${order.id}`}
                         tabIndex={-1}
                       >
-                        <td>#{order.id}</td>
-
-                        <td>
-                          {order.order_date
-                            ? new Date(order.order_date).toLocaleString()
-                            : '—'}
+                        <td className="cell-order">
+                          <span className="cell-main num">#{order.id}</span>
+                          <span className="cell-sub">
+                            {order.order_date
+                              ? new Date(order.order_date).toLocaleString()
+                              : '—'}
+                          </span>
                         </td>
 
-                        <td>{order.customer_name || '—'}</td>
-
-                        <td>
-                          {order.delivery_address}
-                          {order.delivery_instructions && (
-                            <p>{order.delivery_instructions}</p>
+                        <td className="cell-customer">
+                          <span className="cell-main">{order.customer_name || '—'}</span>
+                          {order.customer_phone && (
+                            <span className="cell-sub num">{order.customer_phone}</span>
                           )}
                         </td>
 
-                        <td>{order.customer_phone ?? '—'}</td>
+                        <td className="cell-address">
+                          <StaffAddress address={order.delivery_address} />
+                        </td>
 
-                        <td>
-                          ₱{Number(order.total_amount).toFixed(2)}
+                        <td className="cell-total">
+                          <span className="num">₱{Number(order.total_amount).toFixed(2)}</span>
                           <PaymentReview orderId={order.id} />
                         </td>
 
-                        <td>{formatStatus(order.status)}</td>
+                        <td className="cell-status"><span className="status-badge" data-status={order.status.toLowerCase()}>{formatStatus(order.status)}</span></td>
 
-                        <td>
-                          {assignedEmployee
-                            ? getRiderDisplayName(assignedEmployee)
-                            : 'Unassigned'}
-                        </td>
-
-                        <td>
+                        <td className="cell-rider">
+                          <span className="cell-main">
+                            {assignedEmployee
+                              ? getRiderDisplayName(assignedEmployee)
+                              : 'Unassigned'}
+                          </span>
                           <button
                             type="button"
+                            className="btn btn-secondary"
                             disabled={
                               employees.length === 0 ||
                               updatingOrderId !== null ||
@@ -728,27 +696,98 @@ export default function Orders() {
                           </button>
                         </td>
 
-                        <td>
-                          <button
-                            type="button"
-                            disabled={
-                              deletingOrderId !== null ||
-                              updatingOrderId !== null
-                            }
-                            onClick={() => void deleteOrder(order.id)}
-                            style={styles.deleteButton}
-                          >
-                            {deleting ? 'Deleting...' : 'Delete'}
-                          </button>
+                        <td className="cell-actions-col">
+                          <div className="cell-actions">
+                            <button
+                              type="button"
+                              className="btn btn-secondary"
+                              aria-expanded={expandedId === order.id}
+                              aria-controls={`order-detail-${order.id}`}
+                              aria-label={`${expandedId === order.id ? 'Hide' : 'Show'} details for order #${order.id}`}
+                              onClick={() => {
+                                setConfirmDeleteId(null)
+                                setExpandedId(expandedId === order.id ? null : order.id)
+                              }}
+                            >
+                              {expandedId === order.id ? 'Hide' : 'Details'}
+                            </button>
+                          </div>
                         </td>
                       </tr>
+
+                      {expandedId === order.id && (
+                        <tr id={`order-detail-${order.id}`} className="row-detail">
+                          <td colSpan={7}>
+                            <p>
+                              <strong>Delivery notes:</strong>{' '}
+                              {order.delivery_instructions || 'None for this order.'}
+                            </p>
+                            {confirmDeleteId === order.id ? (
+                              <div className="confirm-inline" role="group" aria-label={`Remove order #${order.id}`}>
+                                <p>Remove order #{order.id}? It will be marked Cancelled (removed by admin) and its stock returned.</p>
+                                <button
+                                  type="button"
+                                  className="btn btn-danger-solid"
+                                  disabled={deletingOrderId !== null || updatingOrderId !== null}
+                                  onClick={() => void deleteOrder(order.id)}
+                                >
+                                  Yes, remove
+                                </button>
+                                <button
+                                  type="button"
+                                  className="btn btn-secondary"
+                                  onClick={() => setConfirmDeleteId(null)}
+                                >
+                                  Keep order
+                                </button>
+                              </div>
+                            ) : (
+                              <button
+                                type="button"
+                                className="btn btn-secondary btn-danger btn-danger-outline"
+                                disabled={
+                                  deletingOrderId !== null ||
+                                  updatingOrderId !== null
+                                }
+                                onClick={() => setConfirmDeleteId(order.id)}
+                              >
+                                {deleting ? 'Removing...' : 'Remove order'}
+                              </button>
+                            )}
+                          </td>
+                        </tr>
+                      )}
                     </Fragment>
                   )
                 })}
               </tbody>
             </table>
           </div>
+
+          {filteredOrders.length > visibleOrders.length && (
+            <div className="staff-more">
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={() => setVisibleCount((count) => count + PAGE_SIZE)}
+              >
+                Show more orders
+              </button>
+            </div>
+          )}
         </>
+      )}
+
+      {/* Dispatch map: after the list, mounted only when opened */}
+      {orders.length > 0 && (
+        <details
+          className="staff-map"
+          open={mapOpen}
+          onToggle={(event) => setMapOpen(event.currentTarget.open)}
+        >
+          <summary>Dispatch map</summary>
+          {mapOpen && <DispatchMap orders={orders} assigned={assignments} />}
+        </details>
       )}
 
       {/* Rider assignment picker */}
@@ -758,25 +797,17 @@ export default function Orders() {
           <div
             ref={pickerRef}
             id={`rider-picker-${openAssignmentOrderId}`}
+            className="rider-picker"
             style={{
               position: 'fixed',
-              zIndex: 1000,
+              overflowY: 'auto',
               top: pickerPosition.top,
               left: pickerPosition.left,
               width: PICKER_WIDTH,
-              maxWidth: 'calc(100vw - 16px)',
               maxHeight: Math.max(
                 0,
                 window.innerHeight - pickerPosition.top - 8,
               ),
-              overflowY: 'auto',
-              boxSizing: 'border-box',
-              padding: '16px',
-              background: 'var(--card)',
-              color: 'var(--text)',
-              border: '1px solid var(--border)',
-              borderRadius: '6px',
-              boxShadow: '0 4px 12px rgba(0, 0, 0, 0.2)',
             }}
           >
             {(() => {
@@ -807,11 +838,6 @@ export default function Orders() {
                 <>
                   <label
                     htmlFor={`rider-search-${orderId}`}
-                    style={{
-                      display: 'block',
-                      marginBottom: '10px',
-                      fontWeight: 600,
-                    }}
                   >
                     Assign rider to order #{orderId}
                   </label>
@@ -823,16 +849,6 @@ export default function Orders() {
                     placeholder="Search riders..."
                     value={riderSearch}
                     disabled={updating}
-                    style={{
-                      width: '100%',
-                      boxSizing: 'border-box',
-                      padding: '9px 10px',
-                      marginBottom: '10px',
-                      border: '1px solid var(--border)',
-                      borderRadius: '6px',
-                      background: 'var(--bg)',
-                      color: 'var(--text)',
-                    }}
                     onChange={(event) => {
                       setRiderSearch(event.target.value)
                       setVisibleRiderCount(5)
@@ -840,15 +856,9 @@ export default function Orders() {
                   />
 
                   <div
+                    className="rider-list"
                     role="listbox"
                     aria-label={`Choose rider for order ${orderId}`}
-                    style={{
-                      display: 'grid',
-                      gap: '4px',
-                      maxHeight: '126px',
-                      overflowY: 'auto',
-                      padding: '2px',
-                    }}
                     onScroll={(event) => {
                       const list = event.currentTarget
 
@@ -882,9 +892,7 @@ export default function Orders() {
 
                           void assignOrder(orderId, employee.id)
                         }}
-                        style={getRiderOptionStyle(
-                          selectedRider === employee.id,
-                        )}
+                        className="rider-option"
                       >
                         {employee.first_name}
                         {employee.middle_initial
@@ -895,39 +903,28 @@ export default function Orders() {
                     ))}
 
                     {filteredRiders.length === 0 && (
-                      <p
-                        style={{
-                          color: 'var(--muted)',
-                          margin: '8px 4px',
-                        }}
-                      >
+                      <p className="driver-hint">
                         No riders match your search.
                       </p>
                     )}
                   </div>
 
-                  <div
-                    style={{
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      gap: '12px',
-                      marginTop: '10px',
-                    }}
-                  >
+                  <div className="rider-picker-actions">
                     <button
                       type="button"
+                      className="btn btn-secondary"
                       disabled={updating}
                       onClick={() => {
                         setOpenAssignmentOrderId(null)
                         setPickerAnchor(null)
                       }}
-                      style={styles.secondaryButton}
                     >
                       Cancel
                     </button>
 
                     <button
                       type="button"
+                      className="btn btn-secondary btn-danger"
                       disabled={
                         unchanged || updatingOrderId !== null
                       }
@@ -939,7 +936,6 @@ export default function Orders() {
 
                         void assignOrder(orderId, NO_RIDER)
                       }}
-                      style={styles.unassignedButton}
                     >
                       {updating && selectedRider === NO_RIDER
                         ? 'Saving...'
@@ -952,6 +948,6 @@ export default function Orders() {
           </div>,
           document.body,
         )}
-    </section>
+    </StaffPage>
   )
 }

@@ -3,6 +3,8 @@ import { useEffect, useState } from 'react'
 
 import { supabase } from '../../lib/supabase'
 import { appPath } from '../../lib/navigation'
+import { Skeleton } from '../../components/Feedback'
+import StaffPage from '../../components/StaffPage'
 
 type Employee = {
   first_name: string
@@ -45,21 +47,20 @@ function EmployeeHome() {
   }, [])
 
   if (loading) {
-    return <p>Loading...</p>
+    return <main className="page"><Skeleton label="Loading..." rows={2} /></main>
   }
 
   if (!employee) {
-    return <p>Employee not found.</p>
+    return <main className="page"><div className="notice notice-error"><p role="alert">Employee not found.</p></div></main>
   }
 
   return (
-    <div>
-      <h1>Employee Dashboard</h1>
-
-      <p>Manage customer orders and deliveries here.</p>
-
-      <Link className="btn" to="/employee/orders">View Orders</Link>
-    </div>
+    <StaffPage
+      title="Employee dashboard"
+      description="Manage customer orders and deliveries here."
+    >
+      <Link className="btn" to="/employee/orders">View orders</Link>
+    </StaffPage>
   )
 }
 

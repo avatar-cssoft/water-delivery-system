@@ -11,13 +11,12 @@ function PasswordRules({ password }: PasswordRulesProps) {
   const rules = getPasswordRules(password)
 
   return (
-    <ul
-      aria-label="Password requirements"
-      style={{ listStyle: 'none', paddingLeft: 0 }}
-    >
+    <ul aria-label="Password requirements" className="password-rules">
       {rules.map((rule) => (
-        <li key={rule.id} style={{ color: rule.passed ? 'green' : 'inherit' }}>
-          {rule.passed ? '✓' : '○'} {rule.label}
+        <li key={rule.id} className={rule.passed ? 'password-rule is-met' : 'password-rule'}>
+          <span aria-hidden="true" className="password-rule-mark">{rule.passed ? '✓' : '○'}</span>{' '}
+          {rule.label}
+          <span className="sr-only">{rule.passed ? ' (met)' : ' (not met yet)'}</span>
         </li>
       ))}
     </ul>

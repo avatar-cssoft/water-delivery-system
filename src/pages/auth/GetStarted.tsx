@@ -1,13 +1,18 @@
 
 import { useEffect, useState, type FormEvent } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useLocation } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
 import { LIMITS, validateName } from '../../lib/validation/register'
 import { validateNewPassword } from '../../lib/validation/password'
 import PasswordRules from '../../components/PasswordRules'
+import PasswordToggle from '../../components/PasswordToggle'
+import { FieldError } from '../../components/Feedback'
+import { describePasswordUpdateError } from '../../lib/authErrors'
+import { customerLoginDestination, appPath } from '../../lib/navigation'
 
 function GetStarted() {
   const navigate = useNavigate()
+  const destination = customerLoginDestination(useLocation().search)
 
   const [email, setEmail] = useState('')
   const [firstName, setFirstName] = useState('')
@@ -69,7 +74,7 @@ function GetStarted() {
             profile.role === 'customer' ||
             profile.role === 'user'
           ) {
-            navigate('/customerHome', { replace: true })
+            navigate(destination, { replace: true })
           } else {
             setError('Your account role is not recognized.')
           }
@@ -94,7 +99,7 @@ function GetStarted() {
     return () => {
       active = false
     }
-  }, [navigate])
+  }, [navigate, destination])
 
   const handleCompleteSignup = async (
     e: FormEvent<HTMLFormElement>,
@@ -124,7 +129,7 @@ function GetStarted() {
         })
 
       if (passwordUpdateError) {
-        setError(passwordUpdateError.message)
+        setError(describePasswordUpdateError(passwordUpdateError))
         return
       }
 
@@ -146,7 +151,7 @@ function GetStarted() {
       // the newly created customer profile.
       window.location.replace(
         new URL(
-          `${import.meta.env.BASE_URL}customerHome`,
+          appPath(destination),
           window.location.origin,
         ).href,
       )
@@ -159,134 +164,130 @@ function GetStarted() {
   }
 
   if (checking) {
-    return <p>Verifying your account...</p>
+    return (
+      <main className="page page-column auth login">
+        <div className="form-card auth">
+          <h1>Verifying your email</h1>
+          <p role="status">One moment while we check your link.</p>
+        </div>
+      </main>
+    )
   }
 
   if (!verified) {
     return (
-      <div>
-        <h1>Water Delivery System</h1>
-        <h2>Account Verification</h2>
+      <main className="page page-column auth login">
+        <div className="form-card auth">
+          <h1>We couldn’t verify your email</h1>
 
-        {error && <p role="alert">{error}</p>}
+          {error && <FieldError>{error}</FieldError>}
 
-        <Link to="/register">Back to Registration</Link>
-      </div>
+          <p>
+            Open the verification link from the email we sent you, on this device. Links
+            stop working after a while or once used, so you may need to request a new one.
+          </p>
+
+          <Link className="btn btn-block" to="/register">Back to registration</Link>
+        </div>
+      </main>
     )
   }
 
   return (
-    <div>
-      <h1>Water Delivery System</h1>
-      <h2>Let's get you started!</h2>
+    <main className="page page-column auth login">
+      <div className="form-card auth">
+        <h1>Finish your account</h1>
 
-      <p>Your email address has been verified.</p>
-      <p><strong>{email}</strong></p>
+        <p>
+          Your email address <strong>{email}</strong> is verified. Add your name and
+          create a password to finish.
+        </p>
+        <ol className="auth-steps" aria-label="Sign-up steps">
+          <li>1 · Email</li>
+          <li>2 · Verify</li>
+          <li aria-current="step">3 · Name and password</li>
+        </ol>
 
-      <p>
-        Complete your account by entering your name
-        and creating a password.
-      </p>
+        <form onSubmit={handleCompleteSignup} noValidate>
+          <div>
+            <label htmlFor="firstName">First name</label>
 
-      <form onSubmit={handleCompleteSignup} noValidate>
-        <div>
-          <label htmlFor="firstName">First Name *</label>
-          <br />
-
-          <input
-            id="firstName"
-            type="text"
-            value={firstName}
-            onChange={(e) => setFirstName(e.target.value)}
-            autoComplete="given-name"
-            placeholder="Enter your first name"
-            maxLength={LIMITS.name.max}
-            disabled={loading}
-            required
-          />
-
-          {submitted && firstNameResult.error && (
-            <p style={{ color: 'red' }} role="alert">
-              {firstNameResult.error}
-            </p>
-          )}
-        </div>
-
-        <br />
-
-        <div>
-          <label htmlFor="lastName">Last Name *</label>
-          <br />
-
-          <input
-            id="lastName"
-            type="text"
-            value={lastName}
-            onChange={(e) => setLastName(e.target.value)}
-            autoComplete="family-name"
-            placeholder="Enter your last name"
-            maxLength={LIMITS.name.max}
-            disabled={loading}
-            required
-          />
-
-          {submitted && lastNameResult.error && (
-            <p style={{ color: 'red' }} role="alert">
-              {lastNameResult.error}
-            </p>
-          )}
-        </div>
-
-        <br />
-
-        <div>
-          <label htmlFor="password">Password *</label>
-          <br />
-
-          <input
-            id="password"
-            type={showPassword ? 'text' : 'password'}
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            autoComplete="new-password"
-            placeholder="Create a password"
-            disabled={loading}
-            required
-          />
-
-          <br />
-
-          <label>
             <input
-              type="checkbox"
-              checked={showPassword}
-              onChange={(e) => setShowPassword(e.target.checked)}
-            />{' '}
-            Show password
-          </label>
+              id="firstName"
+              type="text"
+              value={firstName}
+              onChange={(e) => setFirstName(e.target.value)}
+              autoComplete="given-name"
+              maxLength={LIMITS.name.max}
+              disabled={loading}
+              aria-invalid={submitted && firstNameResult.error ? true : undefined}
+              aria-describedby={submitted && firstNameResult.error ? 'first-name-error' : undefined}
+              required
+            />
 
-          <PasswordRules password={password} />
+            {submitted && firstNameResult.error && (
+              <FieldError id="first-name-error">{firstNameResult.error}</FieldError>
+            )}
+          </div>
 
-          {submitted && passwordError && (
-            <p style={{ color: 'red' }} role="alert">
-              {passwordError}
-            </p>
-          )}
-        </div>
+          <div>
+            <label htmlFor="lastName">Last name</label>
 
-        <br />
+            <input
+              id="lastName"
+              type="text"
+              value={lastName}
+              onChange={(e) => setLastName(e.target.value)}
+              autoComplete="family-name"
+              maxLength={LIMITS.name.max}
+              disabled={loading}
+              aria-invalid={submitted && lastNameResult.error ? true : undefined}
+              aria-describedby={submitted && lastNameResult.error ? 'last-name-error' : undefined}
+              required
+            />
 
-        <button type="submit" disabled={loading}>
-          {loading ? 'Creating your account...' : 'Complete Registration'}
-        </button>
+            {submitted && lastNameResult.error && (
+              <FieldError id="last-name-error">{lastNameResult.error}</FieldError>
+            )}
+          </div>
 
-        {error && (
-          <p style={{ color: 'red' }} role="alert">
-            {error}
-          </p>
-        )}
-      </form>
-    </div>
+          <div>
+            <label htmlFor="password">Password</label>
+
+            <div className="password-field">
+              <input
+                id="password"
+                type={showPassword ? 'text' : 'password'}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                autoComplete="new-password"
+                disabled={loading}
+                aria-invalid={submitted && passwordError ? true : undefined}
+                aria-describedby={submitted && passwordError ? 'password-error' : undefined}
+                required
+              />
+              <PasswordToggle
+                controls="password"
+                visible={showPassword}
+                onToggle={() => setShowPassword((visible) => !visible)}
+              />
+            </div>
+
+            <PasswordRules password={password} />
+
+            {submitted && passwordError && (
+              <FieldError id="password-error">{passwordError}</FieldError>
+            )}
+          </div>
+
+          {error && <FieldError id="signup-error">{error}</FieldError>}
+
+          <button className="btn btn-block" type="submit" disabled={loading}>
+            {loading ? 'Creating your account...' : 'Complete registration'}
+          </button>
+        </form>
+      </div>
+    </main>
   )
 }
 

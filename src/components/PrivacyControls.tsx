@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { withTimeout } from '../lib/network'
@@ -12,6 +12,8 @@ export default function PrivacyControls({ userId }: { userId: string }) {
   const [problem, setProblem] = useState('')
   const [busy, setBusy] = useState(false)
   const [deletionRequested, setDeletionRequested] = useState(false)
+  const [confirmingDeletion, setConfirmingDeletion] = useState(false)
+  const deleteTrigger = useRef<HTMLButtonElement>(null)
 
   useEffect(() => {
     let active = true
@@ -60,7 +62,7 @@ export default function PrivacyControls({ userId }: { userId: string }) {
   }
 
   async function requestDeletion() {
-    if (!window.confirm('Ask us to delete your account? Your orders and saved addresses will be removed once the station has finished any open orders.')) return
+    setConfirmingDeletion(false)
     setBusy(true)
     setMessage('')
     setProblem('')
@@ -95,10 +97,34 @@ export default function PrivacyControls({ userId }: { userId: string }) {
           <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => void exportData()}>
             Download my data
           </button>
-          <button type="button" className="btn btn-secondary" disabled={busy || deletionRequested} onClick={() => void requestDeletion()}>
+          {!confirmingDeletion && <button
+            type="button"
+            ref={deleteTrigger}
+            className="btn btn-secondary"
+            disabled={busy || deletionRequested}
+            onClick={() => { setMessage(''); setProblem(''); setConfirmingDeletion(true) }}
+          >
             {deletionRequested ? 'Deletion requested' : 'Request account deletion'}
-          </button>
+          </button>}
         </div>
+        {confirmingDeletion && (
+          <div className="confirm-inline" role="group" aria-label="Request account deletion">
+            <p>Ask us to delete your account? Your orders and saved addresses will be removed once the station has finished any open orders.</p>
+            <button type="button" className="btn btn-danger-solid" autoFocus onClick={() => void requestDeletion()}>
+              Yes, ask to delete
+            </button>
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={() => {
+                setConfirmingDeletion(false)
+                window.setTimeout(() => deleteTrigger.current?.focus(), 0)
+              }}
+            >
+              Keep my account
+            </button>
+          </div>
+        )}
         <div role="status">{message && <p>{message}</p>}</div>
         {problem && <ErrorCard message={problem} />}
         <Link to="/privacy">Read the privacy notice</Link>

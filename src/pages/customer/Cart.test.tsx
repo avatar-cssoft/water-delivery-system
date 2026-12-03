@@ -3,6 +3,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Product } from '../../lib/api/products'
 import { getCart, saveCart } from '../../lib/cart'
+import { primaryStation } from '../../lib/stations'
 import Cart from './Cart'
 
 const { getProducts } = vi.hoisted(() => ({ getProducts: vi.fn<() => Promise<Product[]>>() }))
@@ -10,6 +11,12 @@ const { getProducts } = vi.hoisted(() => ({ getProducts: vi.fn<() => Promise<Pro
 vi.mock('../../lib/api/products', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../lib/api/products')>()),
   getProducts: () => getProducts(),
+}))
+const { fetchPrimaryStation } = vi.hoisted(() => ({ fetchPrimaryStation: vi.fn() }))
+
+vi.mock('../../lib/stations', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../lib/stations')>()),
+  fetchPrimaryStation: () => fetchPrimaryStation(),
 }))
 vi.mock('../../lib/supabase', () => ({ supabase: {} }))
 vi.mock('../../components/useNavRole', () => ({ useNavRole: () => ({ role: 'customer', department: null }) }))
@@ -27,6 +34,8 @@ async function renderCart(products: Product[] = [round]) {
 beforeEach(() => {
   localStorage.clear()
   getProducts.mockReset()
+  fetchPrimaryStation.mockReset()
+  fetchPrimaryStation.mockResolvedValue(primaryStation)
 })
 
 describe('Cart', () => {
@@ -80,5 +89,22 @@ describe('Cart', () => {
     )
     await act(async () => {})
     expect(screen.getByRole('alert')).toHaveTextContent('Added 4 of 5 from your last order.')
+  })
+
+  it('keeps the delivery fee at checkout while the station data is the built-in fallback', async () => {
+    saveCart([{ product: round, quantity: 2 }])
+    await renderCart()
+    expect(screen.getByText('Set at checkout')).toBeInTheDocument()
+    expect(screen.queryByText(/Estimated total/)).not.toBeInTheDocument()
+  })
+
+  it('shows the live delivery fee and an estimated ground-floor total', async () => {
+    fetchPrimaryStation.mockResolvedValue({ ...primaryStation, deliveryFee: 25, floorSurcharge: 15 })
+    saveCart([{ product: round, quantity: 2 }])
+    await renderCart()
+    expect(screen.getByText('Delivery').nextSibling).toHaveTextContent('₱25.00')
+    expect(screen.getByText('Estimated total, ground floor').nextSibling).toHaveTextContent('₱85.00')
+    expect(screen.getByText(/\+ ₱15\.00 per floor up/)).toBeInTheDocument()
+    expect(screen.queryByText('Set at checkout')).not.toBeInTheDocument()
   })
 })

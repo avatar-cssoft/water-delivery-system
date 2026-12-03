@@ -22,7 +22,7 @@ import {
 } from '../../lib/api/products'
 import { customerLoginPath } from '../../lib/navigation'
 import { computeQuote, minimumMessage } from '../../lib/pricing'
-import { feeText, stationArea } from '../../lib/stations'
+import { feeText, primaryStation, stationArea } from '../../lib/stations'
 
 type Removed = { line: CartItem; index: number }
 
@@ -113,8 +113,11 @@ export default function Cart() {
     setRemoved(null)
   }
 
-  // The fee depends on the address, so it is worked out at checkout.
+  // The final fee depends on the address, so checkout works it out. Once the station's real
+  // fees have loaded we show the ground-floor figure here as an estimate.
+  const live = station !== primaryStation && station.deliveryFee != null
   const quote = computeQuote(station, items, '', 0)
+  const floorFee = station.floorSurcharge ? formatPrice(station.floorSurcharge) : null
   const minimumNotice = minimumMessage(quote)
 
   return (
@@ -229,13 +232,20 @@ export default function Cart() {
               <dl className="totals">
                 <div><dt>Subtotal</dt><dd>{formatPrice(quote.subtotal)}</dd></div>
                 <div>
-                  <dt>Delivery fee</dt>
-                  <dd>Set at checkout</dd>
+                  <dt>Delivery</dt>
+                  <dd>{live ? (quote.deliveryFee === 0 ? 'Free' : formatPrice(quote.deliveryFee)) : 'Set at checkout'}</dd>
                 </div>
+                {live && (
+                  <div className="grand-total">
+                    <dt>Estimated total, ground floor</dt>
+                    <dd>{formatPrice(quote.total)}</dd>
+                  </div>
+                )}
               </dl>
               <p className="muted-note">
-                {feeText(station) ? `${feeText(station)} to most barangays. ` : ''}
-                Your barangay and floor decide the final fee, and you’ll see it before you place your order.
+                {live
+                  ? <>{floorFee ? `+ ${floorFee} per floor up. ` : ''}Your barangay and floor decide the final fee, set at checkout before you place your order.</>
+                  : <>{feeText(station) ? `${feeText(station)} to most barangays. ` : ''}Your barangay and floor decide the final fee, and you’ll see it before you place your order.</>}
               </p>
               {minimumNotice && <div className="notice notice-attention"><p role="status">{minimumNotice}</p></div>}
             </div>

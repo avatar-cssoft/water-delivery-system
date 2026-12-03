@@ -1,11 +1,14 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '../../lib/supabase'
+import { isMissingFunction } from '../../lib/supabaseErrors'
 
 import DeliveryMap from '../../components/DeliveryMap'
 import { deliveryPoint, directionsUrl } from '../../lib/deliveryMap'
 import RiderTracking from '../../components/RiderTracking'
 import { firstName } from '../../lib/orders'
 import { primaryStation } from '../../lib/stations'
+import Stamp, { type StampState } from '../../components/Stamp'
+import { Skeleton } from '../../components/Feedback'
 
 type Delivery = {
   id: number
@@ -21,7 +24,8 @@ type Order = {
 
   id: number
   order_reference: string | null
-  user_id: string
+  // Not returned by get_rider_orders; nothing on this page needs it.
+  user_id?: string
   recipient_name?: string | null
   customer_name?: string
   order_date: string | null
@@ -57,20 +61,13 @@ function isClosedOrder(status: string | undefined) {
   return ['delivered', 'cancelled', 'canceled'].includes(status?.toLowerCase() ?? '')
 }
 
-function getOrderStatusColors(status: string | undefined) {
+function statusStamp(status: string | undefined): StampState | null {
   switch (status?.toLowerCase()) {
-    case 'pending':
-      return { backgroundColor: '#fef3c7', color: '#92400e' }
-    case 'preparing':
-      return { backgroundColor: '#ffedd5', color: '#9a3412' }
-    case 'out_for_delivery':
-      return { backgroundColor: '#dbeafe', color: '#1e40af' }
-    case 'delivered':
-      return { backgroundColor: '#dcfce7', color: '#166534' }
+    case 'out_for_delivery': return 'active'
+    case 'delivered': return 'delivered'
     case 'cancelled':
-      return { backgroundColor: '#fee2e2', color: '#991b1b' }
-    default:
-      return { backgroundColor: 'var(--bg)', color: 'var(--muted)' }
+    case 'canceled': return 'cancelled'
+    default: return null
   }
 }
 
@@ -129,7 +126,7 @@ export default function DriverDeliveries() {
   const [assignedOrders, setAssignedOrders] = useState<AssignedOrder[]>([])
   const [cancellationDrafts, setCancellationDrafts] = useState<Record<number, boolean>>({})
   const [pageState, setPageState] = useState<PageState>('loading')
-  const [error, setError] = useState('')
+  const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
     let cancelled = false
@@ -159,16 +156,29 @@ export default function DriverDeliveries() {
         let orders: Order[] = []
 
         if (deliveries.length > 0) {
-          const { data: orderData, error: ordersError } = await supabase
-            .from('orders')
-            .select('*')
-            .in(
-              'id',
-              deliveries.map((delivery) => delivery.order_id),
-            )
+          // get_rider_orders returns only the columns this page renders, with the
+          // customer reduced to a first name.
+          const { data: riderOrders, error: riderOrdersError } =
+            await supabase.rpc('get_rider_orders')
 
-          if (ordersError) throw ordersError
-          orders = (orderData ?? []) as Order[]
+          if (!riderOrdersError) {
+            orders = (riderOrders ?? []) as Order[]
+          } else if (isMissingFunction(riderOrdersError)) {
+            // TODO: remove this fallback once migration 20261203130000 is applied
+            // everywhere. It reads full order rows (user_id, payment fields).
+            const { data: orderData, error: ordersError } = await supabase
+              .from('orders')
+              .select('*')
+              .in(
+                'id',
+                deliveries.map((delivery) => delivery.order_id),
+              )
+
+            if (ordersError) throw ordersError
+            orders = (orderData ?? []) as Order[]
+          } else {
+            throw riderOrdersError
+          }
         }
 
         if (!cancelled) {
@@ -182,7 +192,8 @@ export default function DriverDeliveries() {
                   ? {
                       ...order,
                       // Riders see a first name only, never a surname or a personal number.
-                      customer_name: firstName(order.recipient_name),
+                      customer_name:
+                        order.customer_name ?? firstName(order.recipient_name),
                     }
                   : undefined,
               }
@@ -192,11 +203,7 @@ export default function DriverDeliveries() {
         }
       } catch (caught) {
         if (!cancelled) {
-          setError(
-            caught instanceof Error
-              ? caught.message
-              : 'Could not load your assigned orders.',
-          )
+          console.error('Could not load assigned orders', caught)
           setPageState('error')
         }
       }
@@ -208,7 +215,7 @@ export default function DriverDeliveries() {
       window.clearInterval(timer)
       cancelled = true
     }
-  }, [])
+  }, [attempt])
 
   const inProgressCount = assignedOrders.filter(({ delivery }) =>
     ['in_progress', 'out_for_delivery'].includes(delivery.status.toLowerCase()),
@@ -220,14 +227,14 @@ export default function DriverDeliveries() {
 
   return (
     <>
-      <div style={styles.cards}>
+      <div className="driver-summary">
         <SummaryCard
-          label="Assigned Deliveries"
+          label="Assigned deliveries"
           value={pageState === 'ready' ? assignedOrders.length : '—'}
           description="Orders currently assigned to you"
         />
         <SummaryCard
-          label="In Progress"
+          label="In progress"
           value={pageState === 'ready' ? inProgressCount : '—'}
           description="Deliveries on the way"
         />
@@ -238,32 +245,39 @@ export default function DriverDeliveries() {
         />
       </div>
 
-      <section style={styles.section} aria-labelledby="my-deliveries-heading">
-        <h2 id="my-deliveries-heading" style={styles.sectionTitle}>
-          My Deliveries
+      <section className="card card-section driver-section" aria-labelledby="my-deliveries-heading">
+        <h2 id="my-deliveries-heading">
+          My deliveries
         </h2>
-        <p style={styles.sectionSubtitle}>
-          Orders are sorted by barangay, then requested delivery window. Until
-          window times are available, orders within each barangay use order time.
+        <p className="driver-hint">
+          Orders are grouped by barangay.
         </p>
 
         {pageState === 'loading' && (
-          <p role="status" style={styles.message}>
-            Loading your assigned orders...
-          </p>
+          <Skeleton label="Loading your assigned orders..." rows={2} />
         )}
         {pageState === 'login' && (
-          <p role="alert" style={styles.message}>
-            Sign in to view your assigned orders.
-          </p>
+          <div className="notice notice-attention">
+            <p role="alert">Sign in to view your assigned orders.</p>
+          </div>
         )}
         {pageState === 'error' && (
-          <p role="alert" style={styles.error}>
-            Could not load your assigned orders: {error}
-          </p>
+          <div className="notice notice-error">
+            <p role="alert">We could not load your deliveries. Check your connection and try again.</p>
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={() => {
+                setPageState('loading')
+                setAttempt(count => count + 1)
+              }}
+            >
+              Try again
+            </button>
+          </div>
         )}
         {pageState === 'ready' && assignedOrders.length === 0 && (
-          <div style={styles.emptyState}>
+          <div className="driver-empty">
             <h3>No deliveries assigned yet</h3>
             <p>
               Orders assigned to you by an administrator will appear here.
@@ -271,147 +285,48 @@ export default function DriverDeliveries() {
           </div>
         )}
         {pageState === 'ready' && assignedOrders.length > 0 && (
-          <div style={styles.orderList}>
+          <div className="driver-orders">
             {sortedAssignedOrders.map(({ delivery, order }) => (
-              <article key={delivery.id} style={styles.orderCard}>
-                <div style={styles.orderHeader}>
-                  <h3 style={styles.orderTitle}>
+              <article key={delivery.id} className="card driver-order">
+                <div className="driver-order-header">
+                  <h3 className="driver-order-title">
                     {order?.order_reference
                       ? `Order #${order.order_reference}`
                       : 'Order reference unavailable'}
                   </h3>
-                  <div style={styles.orderHeaderMeta}>
-                    <div style={styles.headerDetail}>
-                      <strong
-                        style={{
-                          ...styles.headerBadge,
-                          ...styles.orderTotal,
-                        }}
-                      >
+                  <div className="driver-order-meta">
+                    <strong className="driver-badge driver-total">
                         Total: {order
                           ? `₱${Number(order.total_amount).toFixed(2)}`
                           : 'Unavailable'}
-                      </strong>
-                    </div>
-                    <div style={styles.statusGroup}>
-                      <span
-                        style={{
-                          ...styles.headerBadge,
-                          ...styles.orderStatus,
-                          ...getOrderStatusColors(order?.status),
-                        }}
-                      >
-                        {order ? formatStatus(order.status) : 'Unavailable'}
-                      </span>
-                    </div>
+                    </strong>
+                    <span className="driver-badge driver-status" data-status={order?.status.toLowerCase() ?? 'unknown'}>
+                      {statusStamp(order?.status) && <Stamp state={statusStamp(order?.status)!} size={20} />}
+                      {order ? formatStatus(order.status) : 'Unavailable'}
+                    </span>
                   </div>
                 </div>
-                <dl style={styles.orderDetails}>
-                  <div style={styles.deliveryAddressItem}>
-                    <dt>Delivery address</dt>
-                    <dd style={styles.orderDetailValue}>
-                      {order?.delivery_address ?? 'Order details unavailable'}
-                    </dd>
-                  </div>
-                  {order?.barangay && (
-                    <div>
-                      <dt>Barangay</dt>
-                      <dd style={styles.orderDetailValue}>{order.barangay}</dd>
-                    </div>
-                  )}
-                  {order?.landmark && (
-                    <div style={styles.deliveryAddressItem}>
-                      <dt>Landmark</dt>
-                      <dd style={styles.orderDetailValue}><strong>{order.landmark}</strong></dd>
-                    </div>
-                  )}
-                  {(order?.floors ?? 0) > 0 && (
-                    <div>
-                      <dt>Floors up</dt>
-                      <dd style={styles.orderDetailValue}>{order?.floors}</dd>
-                    </div>
-                  )}
-                  {(order?.empties_to_collect ?? 0) > 0 && (
-                    <div>
-                      <dt>Empty jugs to collect</dt>
-                      <dd style={styles.orderDetailValue}>{order?.empties_to_collect}</dd>
-                    </div>
-                  )}
-                  {order?.payment_method && (
-                    <div>
-                      <dt>Payment</dt>
-                      <dd style={styles.orderDetailValue}>
-                        {order.payment_method === 'cod'
-                          ? 'Collect cash on delivery'
-                          : order.payment_status === 'paid' ? 'Already paid' : 'Not confirmed yet, ask the station'}
-                      </dd>
-                    </div>
-                  )}
-                  <div>
-                    <dt>Customer</dt>
-                    <dd style={styles.orderDetailValue}>
-                      {order?.customer_name || 'Not available'}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt>Call about this order</dt>
-                    <dd style={styles.orderDetailValue}>
-                      {STATION_PHONE ? (
-                        <a href={`tel:${STATION_PHONE}`}>Station: {STATION_PHONE}</a>
-                      ) : 'Contact the station'}
-                    </dd>
-                  </div>
-                  {!isClosedOrder(order?.status) && !cancellationDrafts[delivery.id] && (
-                    <div style={styles.requestedWindowItem}>
-                      <dt>Requested Delivery Window</dt>
-                      <dd style={styles.requestedWindow}>
-                        {order?.requested_delivery_window_start ||
-                        order?.requested_delivery_window_end ? (
-                          <div style={styles.windowTimes}>
-                            <div>
-                              <span style={styles.windowLabel}>From</span>
-                              {formatRequestedWindow(
-                                order.requested_delivery_window_start,
-                              ) ?? 'Not set'}
-                            </div>
-                            <div>
-                              <span style={styles.windowLabel}>To</span>
-                              {formatRequestedWindow(
-                                order.requested_delivery_window_end,
-                              ) ?? 'Not set'}
-                            </div>
-                          </div>
-                        ) : (
-                          <div style={styles.windowWip}>
-                            <span style={styles.wipBadge}>WIP</span>
-                            <span>
-                              Requested delivery times will appear here when
-                              scheduling is available.
-                            </span>
-                          </div>
-                        )}
-                      </dd>
-                    </div>
-                  )}
-                </dl>
-                {order && <div className="delivery-panel">
-                  {order.delivery_instructions && <p>{order.delivery_instructions}</p>}
-                  {deliveryPoint(order) && <details><summary>Preview drop-off map</summary>
-                    <DeliveryMap markers={[{ ...deliveryPoint(order)!, label: 'Drop-off' }]} />
-                  </details>}
-                  {!isClosedOrder(order.status) && !cancellationDrafts[delivery.id] && (
-                    <a href={directionsUrl(order.delivery_address, deliveryPoint(order))} target="_blank" rel="noreferrer">Directions</a>
-                  )}
-                </div>}
-                {order && order.status.toLowerCase() === 'delivered' && (
-                  <ReturnedContainersForm deliveryId={delivery.id} />
-                )}
-                {order?.cancellation_reason && (
-                  <div className="delivery-panel" style={styles.cancellationRecorded}>
-                    <strong>Cancellation reason</strong>
-                    <p style={styles.cancellationReason}>{order.cancellation_reason}</p>
-                  </div>
-                )}
+                {!isClosedOrder(order?.status) && <RiderTracking
+                  id={delivery.id}
+                  status={delivery.status}
+                  cancelButton={!cancellationDrafts[delivery.id] &&
+                    ['in_progress', 'out_for_delivery'].includes(delivery.status.toLowerCase()) &&
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCancellationDrafts(current => ({ ...current, [delivery.id]: true }))
+                      }}
+                      className="btn driver-cancel-button"
+                    >
+                      Cancel
+                    </button>
+                  }
+                  onStatus={status => {
+                    setAssignedOrders(current => current.map(item => item.delivery.id === delivery.id ? {
+                      delivery: { ...item.delivery, status },
+                      order: item.order ? { ...item.order, status } : undefined,
+                    } : item))
+                  }} />}
                 {!isClosedOrder(order?.status) && <CancelDeliveryForm
                   deliveryId={delivery.id}
                   open={Boolean(cancellationDrafts[delivery.id])}
@@ -429,27 +344,98 @@ export default function DriverDeliveries() {
                     } : item))
                   }}
                 />}
-                {!isClosedOrder(order?.status) && <RiderTracking
-                  id={delivery.id}
-                  status={delivery.status}
-                  cancelButton={!cancellationDrafts[delivery.id] &&
-                    ['in_progress', 'out_for_delivery'].includes(delivery.status.toLowerCase()) &&
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setCancellationDrafts(current => ({ ...current, [delivery.id]: true }))
-                      }}
-                      className="driver-cancel-button"
-                    >
-                      Cancel
-                    </button>
-                  }
-                  onStatus={status => {
-                    setAssignedOrders(current => current.map(item => item.delivery.id === delivery.id ? {
-                      delivery: { ...item.delivery, status },
-                      order: item.order ? { ...item.order, status } : undefined,
-                    } : item))
-                  }} />}
+                <dl className="driver-details">
+                  <div className="driver-wide">
+                    <dt>Delivery address</dt>
+                    <dd>
+                      {order?.delivery_address ?? 'Order details unavailable'}
+                    </dd>
+                  </div>
+                  {order?.barangay && (
+                    <div>
+                      <dt>Barangay</dt>
+                      <dd>{order.barangay}</dd>
+                    </div>
+                  )}
+                  {order?.landmark && (
+                    <div className="driver-wide">
+                      <dt>Landmark</dt>
+                      <dd><strong>{order.landmark}</strong></dd>
+                    </div>
+                  )}
+                  {(order?.floors ?? 0) > 0 && (
+                    <div>
+                      <dt>Floors up</dt>
+                      <dd>{order?.floors}</dd>
+                    </div>
+                  )}
+                  {(order?.empties_to_collect ?? 0) > 0 && (
+                    <div>
+                      <dt>Empty jugs to collect</dt>
+                      <dd>{order?.empties_to_collect}</dd>
+                    </div>
+                  )}
+                  {order?.payment_method && (
+                    <div>
+                      <dt>Payment</dt>
+                      <dd>
+                        {order.payment_method === 'cod'
+                          ? 'Collect cash on delivery'
+                          : order.payment_status === 'paid' ? 'Already paid' : 'Not confirmed yet, ask the station'}
+                      </dd>
+                    </div>
+                  )}
+                  <div>
+                    <dt>Customer</dt>
+                    <dd>
+                      {order?.customer_name || 'Not available'}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Call about this order</dt>
+                    <dd>
+                      {STATION_PHONE ? (
+                        <a href={`tel:${STATION_PHONE}`}>Station: {STATION_PHONE}</a>
+                      ) : 'Contact the station'}
+                    </dd>
+                  </div>
+                  {!isClosedOrder(order?.status) && !cancellationDrafts[delivery.id] &&
+                    (order?.requested_delivery_window_start || order?.requested_delivery_window_end) && (
+                    <div className="driver-wide">
+                      <dt>Requested delivery window</dt>
+                      <dd>
+                        <div className="driver-window">
+                          <div>
+                            <span className="driver-window-label">From</span>
+                            {formatRequestedWindow(order.requested_delivery_window_start) ?? 'Not set'}
+                          </div>
+                          <div>
+                            <span className="driver-window-label">To</span>
+                            {formatRequestedWindow(order.requested_delivery_window_end) ?? 'Not set'}
+                          </div>
+                        </div>
+                      </dd>
+                    </div>
+                  )}
+                </dl>
+                {order && <div className="delivery-panel">
+                  {order.delivery_instructions && <p>{order.delivery_instructions}</p>}
+                  {deliveryPoint(order) && <details><summary>Preview drop-off map</summary>
+                    <DeliveryMap markers={[{ ...deliveryPoint(order)!, label: 'Drop-off' }]} />
+                  </details>}
+                  {!isClosedOrder(order.status) && !cancellationDrafts[delivery.id] && (
+                    <a className="btn btn-secondary" href={directionsUrl(order.delivery_address, deliveryPoint(order))} target="_blank" rel="noreferrer">Directions</a>
+                  )}
+                </div>}
+                {order && order.status.toLowerCase() === 'delivered' && (
+                  <ReturnedContainersForm deliveryId={delivery.id} />
+                )}
+                {order?.cancellation_reason && (
+                  <div className="delivery-panel notice notice-error driver-cancelled">
+                    <strong>Cancellation reason</strong>
+                    <p>{order.cancellation_reason}</p>
+                  </div>
+                )}
               </article>
             ))}
           </div>
@@ -524,7 +510,7 @@ function ReturnedContainersForm({ deliveryId }: { deliveryId: number }) {
 
   if (recordedQuantity !== null) {
     return (
-      <div className="delivery-panel" style={styles.returnedContainersRecorded}>
+      <div className="delivery-panel notice">
         <strong>{recordedQuantity} empty containers returned.</strong>
       </div>
     )
@@ -532,7 +518,7 @@ function ReturnedContainersForm({ deliveryId }: { deliveryId: number }) {
 
   if (checkingExisting) {
     return (
-      <div className="delivery-panel" style={styles.returnedContainersRecorded}>
+      <div className="delivery-panel notice">
         <span role="status">Checking returned containers...</span>
       </div>
     )
@@ -540,7 +526,7 @@ function ReturnedContainersForm({ deliveryId }: { deliveryId: number }) {
 
   if (lookupError) {
     return (
-      <div className="delivery-panel" style={styles.returnedContainersError}>
+      <div className="delivery-panel notice notice-error">
         <p role="alert">
           Returned containers could not be verified. Apply the latest database
           migration before recording a new value.
@@ -551,27 +537,19 @@ function ReturnedContainersForm({ deliveryId }: { deliveryId: number }) {
 
   return (
     <form
-      className="delivery-panel"
-      style={styles.returnedContainersPanel}
+      className="delivery-panel driver-form"
       onSubmit={(event) => {
         event.preventDefault()
         void recordReturnedContainers()
       }}
     >
-      <div style={styles.returnedContainersHeader}>
-        <div>
-          <label
-            htmlFor={`returned-containers-${deliveryId}`}
-            style={styles.returnedContainersLabel}
-          >
-            How many empty containers were returned?
-          </label>
-          <p style={styles.returnedContainersHint}>
-            Count the containers collected from this customer.
-          </p>
-        </div>
+      <div>
+        <label htmlFor={`returned-containers-${deliveryId}`}>
+          How many empty containers were returned?
+        </label>
+        <p className="driver-hint">Count the containers collected from this customer.</p>
       </div>
-      <div style={styles.returnedContainersControls}>
+      <div className="driver-controls">
         <input
           id={`returned-containers-${deliveryId}`}
           name="returnedContainers"
@@ -580,7 +558,7 @@ function ReturnedContainersForm({ deliveryId }: { deliveryId: number }) {
           step="1"
           inputMode="numeric"
           placeholder="e.g. 2"
-          style={styles.returnedContainersInput}
+          className="driver-qty"
           value={quantity}
           onChange={(event) => {
             setQuantity(event.target.value)
@@ -591,7 +569,7 @@ function ReturnedContainersForm({ deliveryId }: { deliveryId: number }) {
           }}
           aria-describedby={`returned-containers-message-${deliveryId}`}
         />
-        <span style={styles.returnedContainersUnit}>containers</span>
+        <span className="driver-hint">containers</span>
         <button type="submit" disabled={state === 'saving' || checkingExisting}>
           {state === 'saving' ? 'Saving...' : 'Save returned containers'}
         </button>
@@ -599,7 +577,7 @@ function ReturnedContainersForm({ deliveryId }: { deliveryId: number }) {
       <p
         id={`returned-containers-message-${deliveryId}`}
         role={state === 'error' ? 'alert' : 'status'}
-        style={state === 'error' ? styles.error : styles.returnedContainersMessage}
+        className="driver-message"
       >
         {message}
       </p>
@@ -649,14 +627,13 @@ function CancelDeliveryForm({
 
   return (
     <form
-      className="delivery-panel"
-      style={styles.cancelPanel}
+      className="delivery-panel driver-form"
       onSubmit={(event) => {
         event.preventDefault()
         void cancelDelivery()
       }}
     >
-      <label htmlFor={`cancellation-reason-${deliveryId}`} style={styles.cancelLabel}>
+      <label htmlFor={`cancellation-reason-${deliveryId}`}>
         Why is this delivery being cancelled?
       </label>
       <input
@@ -669,21 +646,20 @@ function CancelDeliveryForm({
         }}
         placeholder="e.g. Customer requested cancellation"
         maxLength={500}
-        style={styles.cancelInput}
         aria-describedby={`cancellation-error-${deliveryId}`}
       />
-      <div style={styles.cancelControls}>
+      <div className="driver-controls">
         <button type="submit" disabled={saving} className="driver-cancel-button">
           {saving ? 'Cancelling...' : 'Confirm cancellation'}
         </button>
-        <button type="button" disabled={saving} onClick={() => onOpenChange(false)}>
+        <button type="button" className="btn btn-secondary" disabled={saving} onClick={() => onOpenChange(false)}>
           Keep delivery
         </button>
       </div>
       <p
         id={`cancellation-error-${deliveryId}`}
         role={error ? 'alert' : 'status'}
-        style={styles.cancelMessage}
+        className="driver-message"
       >
         {error}
       </p>
@@ -701,276 +677,10 @@ function SummaryCard({
   description: string
 }) {
   return (
-    <article style={styles.card}>
-      <p style={styles.cardLabel}>{label}</p>
-      <p style={styles.cardNumber}>{value}</p>
-      <p style={styles.cardDescription}>{description}</p>
+    <article className="card card-section driver-stat">
+      <p className="driver-stat-label">{label}</p>
+      <p className="driver-stat-number">{value}</p>
+      <p className="driver-hint">{description}</p>
     </article>
   )
-}
-
-const styles: Record<string, React.CSSProperties> = {
-  cards: {
-    display: 'grid',
-    gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
-    gap: '20px',
-    marginBottom: '30px',
-  },
-  card: {
-    backgroundColor: 'var(--surface)',
-    padding: '22px',
-    borderRadius: '12px',
-    border: '1px solid var(--border)',
-  },
-  cardLabel: {
-    color: 'var(--muted)',
-    fontSize: '14px',
-    margin: 0,
-  },
-  cardNumber: {
-    color: 'var(--text)',
-    fontSize: '32px',
-    fontWeight: 700,
-    margin: '12px 0',
-  },
-  cardDescription: {
-    color: 'var(--muted)',
-    fontSize: '13px',
-    margin: 0,
-  },
-  section: {
-    backgroundColor: 'var(--surface)',
-    padding: '25px',
-    borderRadius: '12px',
-    border: '1px solid var(--border)',
-  },
-  sectionTitle: {
-    color: 'var(--text)',
-    margin: 0,
-  },
-  sectionSubtitle: {
-    color: 'var(--muted)',
-    fontSize: '14px',
-  },
-  message: {
-    color: 'var(--muted)',
-    padding: '24px 0',
-  },
-  error: {
-    color: 'var(--danger)',
-    padding: '24px 0',
-  },
-  emptyState: {
-    textAlign: 'center',
-    padding: '45px 20px',
-    color: 'var(--muted)',
-  },
-  orderList: {
-    display: 'grid',
-    gap: '16px',
-    marginTop: '24px',
-  },
-  orderCard: {
-    padding: '20px',
-    border: '1px solid var(--border)',
-    borderRadius: '10px',
-    backgroundColor: 'var(--card)',
-  },
-  orderHeader: {
-    display: 'flex',
-    alignItems: 'flex-start',
-    justifyContent: 'space-between',
-    flexWrap: 'wrap',
-    gap: '12px',
-  },
-  orderHeaderMeta: {
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'flex-end',
-    flexWrap: 'wrap',
-    gap: '24px',
-  },
-  headerDetail: {
-    display: 'grid',
-    gap: '4px',
-  },
-  headerDetailLabel: {
-    color: 'var(--muted)',
-    fontSize: '12px',
-  },
-  headerBadge: {
-    display: 'inline-flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    boxSizing: 'border-box',
-    minWidth: '140px',
-    height: '38px',
-    padding: '0 12px',
-    borderRadius: '999px',
-    whiteSpace: 'nowrap',
-    flexShrink: 0,
-  },
-  orderTotal: {
-    border: '1px solid #bfd8c5',
-    backgroundColor: '#dcefe1',
-    color: '#25352a',
-    fontSize: '15px',
-    fontWeight: 700,
-  },
-  statusGroup: {
-    display: 'flex',
-    alignItems: 'center',
-    gap: '10px',
-  },
-  orderTitle: {
-    color: 'var(--text)',
-    margin: 0,
-  },
-  orderStatus: {
-    fontSize: '13px',
-    fontWeight: 700,
-  },
-  orderDetails: {
-    display: 'grid',
-    gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 320px), 1fr))',
-    alignItems: 'start',
-    gap: '20px 28px',
-    margin: '20px 0 0',
-  },
-  deliveryAddressItem: {
-    gridColumn: '1 / -1',
-  },
-  requestedWindowItem: {
-    gridColumn: '1 / -1',
-  },
-  orderDetailValue: {
-    margin: '4px 0 0',
-    textAlign: 'left',
-    overflowWrap: 'anywhere',
-  },
-  requestedWindow: {
-    margin: '4px 0 0',
-    overflowWrap: 'anywhere',
-  },
-  windowTimes: {
-    display: 'grid',
-    gap: '8px',
-    color: 'var(--text)',
-  },
-  windowLabel: {
-    display: 'inline-block',
-    minWidth: '42px',
-    color: 'var(--muted)',
-    fontSize: '13px',
-    marginRight: '8px',
-  },
-  windowWip: {
-    display: 'flex',
-    alignItems: 'flex-start',
-    gap: '10px',
-    color: 'var(--muted)',
-    lineHeight: 1.5,
-  },
-  wipBadge: {
-    flexShrink: 0,
-    borderRadius: '999px',
-    padding: '3px 9px',
-    backgroundColor: 'var(--bg)',
-    color: 'var(--accent)',
-    fontSize: '12px',
-    fontWeight: 700,
-  },
-  returnedContainersHeader: {
-    display: 'flex',
-    alignItems: 'baseline',
-    justifyContent: 'space-between',
-    gap: '12px',
-    marginBottom: '8px',
-  },
-  returnedContainersPanel: {
-    border: '1px solid var(--accent)',
-    borderRadius: '10px',
-    padding: '16px',
-  },
-  returnedContainersRecorded: {
-    color: 'var(--text)',
-    border: '1px solid var(--border)',
-    borderRadius: '10px',
-    padding: '16px',
-  },
-  returnedContainersError: {
-    border: '1px solid var(--danger)',
-    borderRadius: '10px',
-    padding: '16px',
-    color: 'var(--danger)',
-  },
-  returnedContainersLabel: {
-    display: 'block',
-    color: 'var(--text)',
-    fontWeight: 700,
-  },
-  returnedContainersHint: {
-    margin: '4px 0 0',
-    color: 'var(--muted)',
-    fontSize: '12px',
-  },
-  returnedContainersControls: {
-    display: 'flex',
-    alignItems: 'center',
-    flexWrap: 'wrap',
-    gap: '8px',
-  },
-  returnedContainersUnit: {
-    color: 'var(--muted)',
-    fontSize: '14px',
-    whiteSpace: 'nowrap',
-  },
-  returnedContainersInput: {
-    width: '110px',
-    flex: '0 0 110px',
-  },
-  returnedContainersMessage: {
-    minHeight: '1.25em',
-    margin: '8px 0 0',
-    color: 'var(--muted)',
-    fontSize: '13px',
-  },
-  cancelPanel: {
-    display: 'grid',
-    gap: '12px',
-    border: '1px solid var(--border)',
-    borderRadius: '10px',
-    padding: '16px',
-  },
-  cancelLabel: {
-    color: 'var(--text)',
-    fontWeight: 700,
-  },
-  cancelInput: {
-    width: '100%',
-    boxSizing: 'border-box',
-  },
-  cancelControls: {
-    display: 'flex',
-    alignItems: 'center',
-    flexWrap: 'wrap',
-    gap: '8px',
-  },
-  cancelMessage: {
-    minHeight: '1.25em',
-    margin: 0,
-    color: 'var(--danger)',
-    fontSize: '13px',
-  },
-  cancellationRecorded: {
-    border: '1px solid var(--danger)',
-    borderRadius: '10px',
-    padding: '16px',
-    color: 'var(--text)',
-  },
-  cancellationReason: {
-    margin: '6px 0 0',
-    color: 'var(--muted)',
-    overflowWrap: 'anywhere',
-  },
 }

@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { supabase } from '../../../lib/supabase'
-import { appPath } from '../../../lib/navigation'
+import { Skeleton } from '../../../components/Feedback'
+import StaffPage from '../../../components/StaffPage'
 
 type Employee = {
   id: string
@@ -13,6 +15,8 @@ type Employee = {
 }
 
 function EditEmployee() {
+  const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
   const [employee, setEmployee] = useState<Employee | null>(null)
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
@@ -20,9 +24,7 @@ function EditEmployee() {
   const [message, setMessage] = useState('')
   const [redirect, setRedirect] = useState(false)
 
-  const employeeId = new URLSearchParams(
-    window.location.search,
-  ).get('id')
+  const employeeId = searchParams.get('id')
 
   useEffect(() => {
     if (!employeeId) {
@@ -96,9 +98,9 @@ function EditEmployee() {
 
   useEffect(() => {
     if (redirect) {
-      window.location.href = appPath('/')
+      navigate('/', { replace: true })
     }
-  }, [redirect])
+  }, [redirect, navigate])
 
   const capitalizeWords = (value: string) => {
     return value
@@ -174,36 +176,36 @@ function EditEmployee() {
     setMessage('Employee updated successfully.')
 
     setTimeout(() => {
-      window.location.href = appPath('/admin/employees')
+      navigate('/admin/employees')
     }, 1000)
   }
 
   if (!employeeId) {
-    return <p>Employee ID is missing.</p>
+    return <StaffPage title="Edit employee" narrow><div className="notice notice-error"><p role="alert">Employee ID is missing.</p></div></StaffPage>
   }
 
   if (loading) {
-    return <p>Loading employee...</p>
+    return <StaffPage title="Edit employee" narrow><Skeleton label="Loading employee..." rows={3} /></StaffPage>
   }
 
   if (!employee) {
     return (
-      <p>{error || 'Employee not found.'}</p>
+      <StaffPage title="Edit employee" narrow>
+        <div className="notice notice-error"><p role="alert">{error || 'Employee not found.'}</p></div>
+      </StaffPage>
     )
   }
 
   return (
-    <div>
-      <h1>Edit Employee</h1>
+    <StaffPage title="Edit employee" narrow>
+      {error && <div className="notice notice-error"><p role="alert">{error}</p></div>}
 
-      {error && <p>{error}</p>}
-
-      {message && <p>{message}</p>}
+      {message && <div className="notice notice-success"><p role="status">{message}</p></div>}
 
       <form onSubmit={handleSubmit}>
         <div>
           <label htmlFor="first_name">
-            First Name
+            First name
           </label>
 
           <input
@@ -222,7 +224,7 @@ function EditEmployee() {
 
         <div>
           <label htmlFor="last_name">
-            Last Name
+            Last name
           </label>
 
           <input
@@ -241,7 +243,7 @@ function EditEmployee() {
 
         <div>
           <label htmlFor="middle_initial">
-            Middle Initial
+            Middle initial
           </label>
 
           <input
@@ -313,7 +315,7 @@ function EditEmployee() {
             required
           >
             <option value="">
-              Select Department
+              Select department
             </option>
 
             <option value="Management">
@@ -326,30 +328,30 @@ function EditEmployee() {
           </select>
         </div>
 
-        <br />
 
+        <div className="actions">
         <button
           type="submit"
+          className="btn"
           disabled={saving}
         >
           {saving
             ? 'Saving...'
-            : 'Save Changes'}
+            : 'Save changes'}
         </button>
-
-        {' '}
 
         <button
           type="button"
+          className="btn btn-secondary"
           onClick={() => {
-            window.location.href =
-              appPath('/admin/employees')
+            navigate('/admin/employees')
           }}
         >
           Cancel
         </button>
+        </div>
       </form>
-    </div>
+    </StaffPage>
   )
 }
 

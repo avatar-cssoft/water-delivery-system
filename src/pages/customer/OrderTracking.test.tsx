@@ -49,6 +49,36 @@ it('shows the delivered status without requesting a rider location', async () =>
   expect(rpc).toHaveBeenCalledExactlyOnceWith('get_customer_tracking_orders', { target_order_id: '42' })
 })
 
+describe('reorder', () => {
+  const items = [{ product_id: 1, quantity: 2, products: { name: 'Refill' } }]
+  function mockOrders(status: string) {
+    rpc.mockResolvedValue({ data: [{ id: 42, order_reference: 'WD-42', status, delivery_address: 'Main entrance' }], error: null })
+    const filters = { eq: vi.fn().mockReturnThis(), in: vi.fn().mockResolvedValue({
+      data: [{ id: 42, total_amount: 100, order_items: items }], error: null,
+    }) }
+    from.mockReturnValue({ select: vi.fn().mockReturnValue(filters) })
+  }
+
+  it('offers Reorder on a delivered order in the list and on its tracking page', async () => {
+    mockOrders('delivered')
+    openTracking('/orders')
+    expect(await screen.findByRole('button', { name: 'Reorder Order #WD-42' })).toBeInTheDocument()
+  })
+
+  it('offers Reorder after the delivered stamp, and not while the order is in progress', async () => {
+    mockOrders('delivered')
+    openTracking('/orders/42/track')
+    expect(await screen.findByRole('button', { name: 'Reorder' })).toBeInTheDocument()
+  })
+
+  it('does not offer Reorder on an order still in progress', async () => {
+    mockOrders('preparing')
+    openTracking('/orders')
+    expect(await screen.findByRole('link', { name: 'Order #WD-42' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Reorder/ })).not.toBeInTheDocument()
+  })
+})
+
 it('shows an unavailable order when the customer has no matching order', async () => {
   rpc.mockResolvedValue({ data: [], error: null })
   openTracking('/orders/42/track')

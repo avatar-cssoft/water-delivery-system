@@ -1,8 +1,11 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
+import { Link } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
-import { appPath } from '../../lib/navigation'
+import { describePasswordUpdateError } from '../../lib/authErrors'
+import { FieldError } from '../../components/Feedback'
 import PasswordRules from '../../components/PasswordRules'
+import PasswordToggle from '../../components/PasswordToggle'
 import {
   PASSWORD_MAX_LENGTH,
   validateNewPassword,
@@ -60,7 +63,7 @@ function ResetPassword() {
       })
 
       if (updateError) {
-        setError(updateError.message)
+        setError(describePasswordUpdateError(updateError))
         return
       }
 
@@ -68,8 +71,8 @@ function ResetPassword() {
 
       // Sign out so the user logs in again with the new password.
       await supabase.auth.signOut()
-    } catch {
-      setError('Something went wrong. Please try again.')
+    } catch (err) {
+      setError(describePasswordUpdateError(err))
     } finally {
       setLoading(false)
     }
@@ -77,106 +80,96 @@ function ResetPassword() {
 
   if (checking) {
     return (
-      <div>
-        <h1>Water Delivery System</h1>
-        <p>Checking your reset link...</p>
-      </div>
+      <main className="page page-column auth login">
+        <div className="form-card auth">
+          <h1>Checking your reset link</h1>
+          <p role="status">One moment while we confirm your link.</p>
+        </div>
+      </main>
     )
   }
 
   if (success) {
     return (
-      <div>
-        <h1>Water Delivery System</h1>
-        <h2>Password Updated</h2>
-        <p role="status">Your password has been changed. You can now log in.</p>
-        <p>
-          <a href={appPath('/login')}>Go to login</a>
-        </p>
-      </div>
+      <main className="page page-column auth login">
+        <div className="form-card auth">
+          <h1>Password updated</h1>
+          <p role="status">Your password has been changed. You can now log in.</p>
+          <Link className="btn btn-block" to="/login">Go to log in</Link>
+        </div>
+      </main>
     )
   }
 
   if (!ready) {
     return (
-      <div>
-        <h1>Water Delivery System</h1>
-        <h2>Reset Password</h2>
-        <p role="alert" style={{ color: 'red' }}>
-          This reset link is invalid or has expired.
-        </p>
-        <p>
-          <a href={appPath('/forgot-password')}>Request a new link</a>
-        </p>
-      </div>
+      <main className="page page-column auth login">
+        <div className="form-card auth">
+          <h1>Reset link expired</h1>
+          <FieldError>This reset link is invalid or has expired.</FieldError>
+          <p>Reset links stop working after a while, or once they have been used. Request a new one to continue.</p>
+          <Link className="btn btn-block" to="/forgot-password">Request a new link</Link>
+        </div>
+      </main>
     )
   }
 
+  const toggleVisible = () => setShowPassword((visible) => !visible)
+
   return (
-    <div>
-      <h1>Water Delivery System</h1>
+    <main className="page page-column auth login">
+      <div className="form-card auth">
+        <h1>Reset your password</h1>
 
-      <h2>Reset Password</h2>
+        <form onSubmit={handleSubmit}>
+          <div>
+            <label htmlFor="new-password">New password</label>
 
-      <form onSubmit={handleSubmit}>
-        <div>
-          <label htmlFor="new-password">New password</label>
+            <div className="password-field">
+              <input
+                id="new-password"
+                type={showPassword ? 'text' : 'password'}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                maxLength={PASSWORD_MAX_LENGTH}
+                autoComplete="new-password"
+                aria-invalid={error ? true : undefined}
+                aria-describedby={error ? 'reset-error' : undefined}
+                required
+              />
+              <PasswordToggle controls="new-password" visible={showPassword} onToggle={toggleVisible} />
+            </div>
+          </div>
 
-          <br />
+          <div>
+            <label htmlFor="confirm-password">Confirm new password</label>
 
-          <input
-            id="new-password"
-            type={showPassword ? 'text' : 'password'}
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            maxLength={PASSWORD_MAX_LENGTH}
-            autoComplete="new-password"
-            required
-          />
-        </div>
+            <div className="password-field">
+              <input
+                id="confirm-password"
+                type={showPassword ? 'text' : 'password'}
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+                maxLength={PASSWORD_MAX_LENGTH}
+                autoComplete="new-password"
+                aria-invalid={error ? true : undefined}
+                aria-describedby={error ? 'reset-error' : undefined}
+                required
+              />
+              <PasswordToggle controls="confirm-password" visible={showPassword} onToggle={toggleVisible} />
+            </div>
+          </div>
 
-        <br />
+          <PasswordRules password={password} />
 
-        <div>
-          <label htmlFor="confirm-password">Confirm new password</label>
+          {error && <FieldError id="reset-error">{error}</FieldError>}
 
-          <br />
-
-          <input
-            id="confirm-password"
-            type={showPassword ? 'text' : 'password'}
-            value={confirmPassword}
-            onChange={(e) => setConfirmPassword(e.target.value)}
-            maxLength={PASSWORD_MAX_LENGTH}
-            autoComplete="new-password"
-            required
-          />
-        </div>
-
-        <br />
-
-        <label>
-          <input
-            type="checkbox"
-            checked={showPassword}
-            onChange={(e) => setShowPassword(e.target.checked)}
-          />{' '}
-          Show password
-        </label>
-
-        <PasswordRules password={password} />
-
-        <button type="submit" disabled={loading}>
-          {loading ? 'Saving...' : 'Reset password'}
-        </button>
-
-        {error && (
-          <p style={{ color: 'red' }} role="alert">
-            {error}
-          </p>
-        )}
-      </form>
-    </div>
+          <button className="btn btn-block" type="submit" disabled={loading}>
+            {loading ? 'Saving...' : 'Reset password'}
+          </button>
+        </form>
+      </div>
+    </main>
   )
 }
 
