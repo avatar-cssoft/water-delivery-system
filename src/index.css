@@ -25,39 +25,43 @@
 
 :root {
   font-size: 16px;
-  --text: #102b49;
-  --bg: #f3f8fd;
-  --border: #cddcea;
-  --field-border: #758ca5;
-  --accent: #0753b5;
-  --accent-hover: #063b83;
-  --surface: #e9f2fb;
-  --muted: #49617b;
+  /* Light blue theme, built from Tailwind's default sky / slate / amber colours. */
+  --text: #082f49;            /* sky-950 */
+  --bg: #f0f9ff;              /* sky-50 */
+  --border: #bae6fd;          /* sky-200 */
+  --field-border: #64748b;    /* slate-500, 3:1+ on white for controls */
+  --accent: #0369a1;          /* sky-700 */
+  --accent-hover: #075985;    /* sky-800 */
+  --surface: #e0f2fe;         /* sky-100 */
+  --muted: #475569;           /* slate-600 */
   --card: #ffffff;
-  --danger: #a32629;
-  --success: #126243;
+  --danger: #b91c1c;          /* red-700 */
+  --success: #047857;         /* emerald-700 */
   --button-text: #ffffff;
-  --surface-hover: #ddebf9;
-  --accent-border: rgb(7 83 181 / 28%);
-  --accent-soft: rgb(7 83 181 / 9%);
-  --control-focus: #0753b5;
-  --profile-row: rgb(16 43 73 / 4%);
-  --profile-muted: #49617b;
-  --profile-strong: #102b49;
-  --placeholder: #526983;
-  --readonly-surface: #edf4fb;
+  --surface-hover: #cdebfd;
+  --accent-border: rgb(3 105 161 / 28%);
+  --accent-soft: rgb(3 105 161 / 9%);
+  --control-focus: #0369a1;
+  --profile-row: rgb(8 47 73 / 4%);
+  --profile-muted: #475569;
+  --profile-strong: #082f49;
+  --placeholder: #5b6b80;
+  --readonly-surface: #f1f8fe;
 
   /* Stamp ink, seal-cap yellow and the card's ruled lines. */
-  --stamp: #0753b5;
-  --stamp-soft: rgb(7 83 181 / 9%);
-  --seal: #e7b23a;
-  --seal-soft: rgb(231 178 58 / 22%);
-  --rule: #dbe8f6;
-  /* Solid blue areas that carry white text: station strips, toast. */
-  --fill: #0753b5;
-  --fill-deep: #063b83;
-  --on-fill: #ffffff;
-  --on-fill-muted: #dcebff;
+  --stamp: #0369a1;
+  --stamp-soft: rgb(3 105 161 / 9%);
+  --seal: #fbbf24;            /* amber-400 */
+  --seal-soft: rgb(251 191 36 / 22%);
+  --rule: #e0f2fe;
+  /* Light sky areas that carry navy text: station strips, cart bar, landing bands. */
+  --fill: #bae6fd;            /* sky-200 */
+  --fill-deep: #7dd3fc;       /* sky-300 */
+  --on-fill: #082f49;
+  --on-fill-muted: #0c4a6e;   /* sky-900 */
+  /* Decoration only (waves, bubbles, dots). Never text. */
+  --decor: #7dd3fc;
+  --decor-strong: #38bdf8;
 
   --fs-1: 0.8125rem;
   --fs-2: 0.9375rem;
@@ -93,34 +97,36 @@
   --bg: #0b192b;
   --border: #304763;
   --field-border: #7893b0;
-  --accent: #88c6ff;
-  --accent-hover: #b8dfff;
+  --accent: #7dd3fc;
+  --accent-hover: #bae6fd;
   --surface: #172e49;
   --muted: #b0c5db;
   --card: #11243a;
   --danger: #ffaba5;
   --success: #81e0b8;
-  --button-text: #10243b;
+  --button-text: #082f49;
   --surface-hover: #203d5e;
-  --accent-border: rgb(136 198 255 / 35%);
-  --accent-soft: rgb(136 198 255 / 12%);
-  --control-focus: #88c6ff;
+  --accent-border: rgb(125 211 252 / 35%);
+  --accent-soft: rgb(125 211 252 / 12%);
+  --control-focus: #7dd3fc;
   --profile-row: rgb(255 255 255 / 4%);
   --profile-muted: #b0c5db;
   --profile-strong: #edf6ff;
   --placeholder: #a4b9d0;
   --readonly-surface: #203753;
 
-  --stamp: #88c6ff;
-  --stamp-soft: rgb(136 198 255 / 13%);
+  --stamp: #7dd3fc;
+  --stamp-soft: rgb(125 211 252 / 13%);
   --seal: #eebc4a;
   --seal-soft: rgb(238 188 74 / 24%);
   --rule: #24405f;
-  --fill: #10457f;
-  --fill-deep: #0d3866;
+  --fill: #075985;
+  --fill-deep: #0c4a6e;
   --on-fill: #ffffff;
-  --on-fill-muted: #cfe4fb;
+  --on-fill-muted: #e0f2fe;
   color-scheme: dark;
+  --decor: #0c4a6e;
+  --decor-strong: #0369a1;
 }
 
 :root[data-text-size='large'] {
@@ -834,6 +840,10 @@ body {
   animation: skeleton-fade 1.4s ease-in-out infinite alternate;
 }
 
+.home-loading .skeleton > i {
+  height: 13rem;
+}
+
 @keyframes skeleton-fade {
   to {
     opacity: 0.5;
@@ -906,7 +916,7 @@ body {
   border-radius: var(--radius-card);
   background: var(--fill-deep);
   color: var(--on-fill);
-  box-shadow: 0 0.5rem 1.5rem rgb(4 22 45 / 28%);
+  box-shadow: 0 0.5rem 1.5rem rgb(8 47 73 / 28%);
   overflow-wrap: anywhere;
   animation: toast-in 180ms cubic-bezier(0.16, 1, 0.3, 1);
 }
@@ -1264,7 +1274,22 @@ body {
   gap: 0 var(--space-5);
 }
 
+.home-verdict {
+  margin: var(--space-2) 0 0;
+  color: var(--text);
+  font-weight: 600;
+}
+
+.home-note {
+  margin: 0;
+  color: var(--muted);
+}
+
 @media (min-width: 60rem) {
+  .home.is-returning {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  }
+
   .home {
     grid-template-columns: minmax(0, 4fr) minmax(0, 8fr);
     column-gap: var(--space-6);
@@ -1339,7 +1364,7 @@ li:first-child > .product-row {
 }
 
 .price-flash {
-  border-radius: 4px;
+  border-radius: 6px;
   animation: price-flash 1.2s ease-out;
 }
 
@@ -1660,6 +1685,35 @@ li:first-child > .product-row {
   width: 100%;
 }
 
+.confirmation .confirmation-next {
+  max-width: 24rem;
+  margin: 0;
+}
+
+.confirmation .confirmation-more {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+}
+
+.confirmation .confirmation-more .btn-text {
+  min-height: var(--tap);
+}
+
+.address-summary {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  font-variant-numeric: tabular-nums;
+}
+
+.address-summary p {
+  margin: 0;
+}
+
 /* ---------------------------------------------------------------- orders and tracking */
 
 .order-rows {
@@ -1729,6 +1783,38 @@ li:first-child > .product-row {
   justify-items: end;
   padding-top: 0.6rem;
   font-variant-numeric: tabular-nums;
+}
+
+.order-row-action {
+  position: relative; /* above the row's stretched link */
+  z-index: 1;
+  display: grid;
+  grid-column: 2 / -1;
+  justify-items: start;
+  gap: var(--space-1);
+  padding-bottom: var(--space-1);
+}
+
+.main .order-row-action p {
+  color: var(--danger);
+}
+
+.main .btn.btn-compact {
+  width: auto;
+  min-height: var(--tap);
+  padding-inline: var(--space-4);
+  font-size: var(--fs-2);
+}
+
+.tracking-reorder {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.main .tracking-reorder p {
+  margin: 0;
+  color: var(--danger);
+  font-size: var(--fs-2);
 }
 
 .order-status {
@@ -2023,22 +2109,11 @@ li:first-child > .product-row {
   gap: var(--space-4);
 }
 
-.address-form-fields > label {
-  display: grid;
-  align-content: start;
-  gap: 0.35rem;
-}
-
 /* ---------------------------------------------------------------- login, register */
 
 .auth {
   display: grid;
   gap: var(--space-4);
-}
-
-.auth .avatar-wordmark {
-  width: 10rem;
-  margin-inline: auto;
 }
 
 .main .auth h1 {
@@ -2092,8 +2167,8 @@ li:first-child > .product-row {
 }
 
 /* ---------------------------------------------------------------- landing
-   The public front page. The hero and closing band are stamp-ink fields that
-   run edge to edge; everything between them sits on the page grid. */
+   The public front page. The hero and closing band are light sky fields with
+   moving water along their edges; everything between them sits on the page grid. */
 
 .landing {
   --gutter: var(--space-4);
@@ -2107,7 +2182,7 @@ li:first-child > .product-row {
 @media (min-width: 48rem) {
   .landing {
     --gutter: var(--space-6);
-    gap: 4.5rem;
+    gap: 5rem;
     margin-top: calc(-1 * var(--space-6));
   }
 }
@@ -2118,56 +2193,80 @@ li:first-child > .product-row {
 }
 
 .main .landing h2 {
-  margin: 0 0 var(--space-4);
-  font-size: clamp(1.625rem, 1.2rem + 1.6vw, 2.25rem);
-  letter-spacing: -0.025em;
+  margin: 0 0 var(--space-5);
+  font-size: clamp(1.75rem, 1.2rem + 1.8vw, 2.5rem);
+  line-height: 1.08;
+  letter-spacing: -0.03em;
+}
+
+.main .landing .landing-eyebrow {
+  margin: 0 0 var(--space-2);
+  color: var(--accent);
+  font-size: var(--fs-1);
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
 }
 
 .landing-hero,
 .landing-close {
+  position: relative;
+  overflow: hidden;
   margin-inline: calc(50% - 50vw);
   padding-inline: var(--bleed);
-  background: var(--fill);
-  color: var(--on-fill);
+  background: var(--surface);
+  color: var(--text);
 }
 
-.main .landing :is(.landing-hero, .landing-close) :is(h1, h2) {
-  color: var(--on-fill);
-}
-
-.main .landing :is(.landing-hero, .landing-close) p {
-  color: var(--on-fill-muted);
-}
-
-.landing :is(.landing-hero, .landing-close) :focus-visible {
-  outline-color: var(--on-fill);
-}
-
-.landing-hero {
+.landing-hero-inner,
+.landing-close-inner {
+  position: relative;
   display: grid;
   gap: var(--space-6);
+}
+
+.landing-hero-inner {
   padding-top: var(--space-6);
 }
 
 .landing-hero-copy {
   display: grid;
   align-content: center;
+  justify-items: start;
   gap: var(--space-4);
 }
 
+.main .landing .landing-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 2.25rem;
+  padding: 0 0.9rem 0 0.6rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--card);
+  color: var(--on-fill-muted);
+  font-size: var(--fs-1);
+  font-weight: 700;
+}
+
+.landing-kicker svg {
+  color: var(--accent);
+}
+
 .main .landing h1 {
-  max-width: 15ch;
+  max-width: 13ch;
   margin: 0;
-  font-size: clamp(2.5rem, 1.6rem + 3vw, 3.5rem);
-  line-height: 1.02;
-  letter-spacing: -0.035em;
+  font-size: clamp(2.5rem, 1.4rem + 3.8vw, 4rem);
+  line-height: 0.98;
+  letter-spacing: -0.04em;
 }
 
 .main .landing-hero-copy p {
-  max-width: 36ch;
+  max-width: 38ch;
   margin: 0;
   font-size: var(--fs-3);
-  line-height: 1.5;
+  line-height: 1.55;
 }
 
 .landing-actions {
@@ -2176,31 +2275,11 @@ li:first-child > .product-row {
   gap: var(--space-3);
 }
 
-.main .landing .landing-btn-primary {
-  border-color: var(--on-fill);
-  background: var(--on-fill);
-  color: var(--fill-deep);
+.landing .btn {
+  border-radius: 12px;
 }
 
-.main .landing .landing-btn-primary:hover:not(:disabled) {
-  border-color: var(--on-fill-muted);
-  background: var(--on-fill-muted);
-  color: var(--fill-deep);
-}
-
-.main .landing .landing-btn-secondary {
-  border-color: var(--on-fill);
-  background: transparent;
-  color: var(--on-fill);
-}
-
-.main .landing .landing-btn-secondary:hover:not(:disabled) {
-  border-color: var(--on-fill);
-  background: rgb(255 255 255 / 14%);
-  color: var(--on-fill);
-}
-
-/* The jug photo sits on the band's lower edge; a delivered stamp lands on it. */
+/* The jug photo, a landing stamp and a floating station ticket. */
 .landing-hero-photo {
   position: relative;
   align-self: end;
@@ -2211,7 +2290,9 @@ li:first-child > .product-row {
   width: 100%;
   height: auto;
   aspect-ratio: 4 / 3;
-  border-radius: var(--radius-card) var(--radius-card) 0 0;
+  box-sizing: border-box;
+  border: 6px solid var(--card);
+  border-radius: 2rem;
   object-fit: cover;
   object-position: 50% 40%;
 }
@@ -2225,15 +2306,47 @@ li:first-child > .product-row {
   rotate: -9deg;
 }
 
+/* The free slot has no ink; on the photo it sits on card stock so it reads as the empty slot for the next order. */
+.landing-hero-photo .stamp[data-state='slot'] {
+  border-radius: 50%;
+  background: var(--card);
+  box-shadow: 0 0 0 4px var(--card);
+}
+
+.landing-float {
+  position: absolute;
+  bottom: var(--space-5);
+  left: calc(-1 * var(--space-3));
+  display: grid;
+  gap: 0.15rem;
+  min-width: 11rem;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: 1.1rem;
+  background: var(--card);
+  box-shadow: 0 18px 30px -20px rgb(8 47 73 / 40%);
+}
+
+.landing-float span,
+.landing-float small {
+  color: var(--muted);
+  font-size: var(--fs-1);
+  font-weight: 600;
+}
+
+.landing-float strong {
+  font-size: var(--fs-3);
+}
+
 @media (min-width: 60rem) {
-  .landing-hero {
+  .landing-hero-inner {
     grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
     column-gap: var(--space-7);
     padding-top: 0;
   }
 
   .landing-hero-copy {
-    padding-block: 5rem;
+    padding-block: 5rem 3rem;
   }
 
   .landing-hero-photo {
@@ -2243,33 +2356,110 @@ li:first-child > .product-row {
   .landing-hero-photo img {
     aspect-ratio: 5 / 6;
   }
+
+  .landing-float {
+    left: calc(-1 * var(--space-6));
+  }
 }
 
-/* "Already have an account? Log in" under the hero's one action. */
 .main .landing .landing-hero-login {
   font-size: var(--fs-2);
 }
 
-.main .landing-hero-login a {
-  color: var(--on-fill);
+/* Water along a band's edge: two wide SVG waves that slide sideways. */
+.waves {
+  position: relative;
+  height: 5rem;
+  margin-inline: calc(-1 * var(--bleed));
+  overflow: hidden;
+  pointer-events: none;
 }
 
-.main .landing-hero-login a:hover {
-  color: var(--on-fill-muted);
+.waves-flip {
+  height: 4rem;
+  margin-top: -1px;
+  scale: 1 -1;
 }
 
-/* How ordering works: one printed card, ruled into four steps. */
-.landing-step-icon {
-  display: grid;
-  width: 2.75rem;
-  height: 2.75rem;
-  place-items: center;
+.wave {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 200%;
+  height: 100%;
+}
+
+.wave-back path {
+  fill: var(--fill);
+}
+
+.wave-front {
+  bottom: -0.5rem;
+}
+
+.wave-front path {
+  fill: var(--bg);
+}
+
+.waves-flip .wave-back path {
+  fill: var(--surface);
+}
+
+.waves-flip .wave-front path {
+  fill: var(--bg);
+}
+
+/* Bubbles rise through a band. Hidden unless motion is allowed. */
+.bubbles {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.bubbles span {
+  position: absolute;
+  bottom: 1.25rem;
+  border: 1.5px solid var(--card);
   border-radius: 50%;
-  background: var(--stamp-soft);
-  color: var(--accent);
+  background: rgb(255 255 255 / 45%);
+  opacity: 0;
 }
+
+/* The barangays the station delivers to, scrolling past. */
+.landing-marquee {
+  margin-inline: calc(50% - 50vw);
+  margin-top: calc(-1 * var(--space-7));
+  padding-block: var(--space-3);
+  overflow: hidden;
+  border-bottom: 1px solid var(--border);
+}
+
+.marquee {
+  display: flex;
+  width: max-content;
+}
+
+.marquee span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding-inline: 1.1rem;
+  color: var(--on-fill-muted);
+  font-size: var(--fs-2);
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.marquee svg {
+  color: var(--decor-strong);
+}
+
+/* How ordering works: four cards, each with its own icon and colour. */
 .landing-steps {
   display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: var(--space-4);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -2277,43 +2467,54 @@ li:first-child > .product-row {
 
 .landing-steps li {
   display: grid;
-  grid-template-columns: 2.75rem minmax(0, 1fr);
-  align-items: start;
-  gap: var(--space-4);
-  padding: var(--space-4) var(--space-5);
+  align-content: start;
+  gap: var(--space-3);
+  padding: var(--space-5);
+  border: 1px solid var(--border);
+  border-radius: 1.25rem;
+  background: var(--card);
 }
 
-.landing-steps li + li {
-  border-top: 1px solid var(--rule);
+.landing-step-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.landing-step-icon {
+  display: grid;
+  width: 3.25rem;
+  height: 3.25rem;
+  place-items: center;
+  border-radius: 1rem;
+  background: var(--surface);
+  color: var(--accent);
+}
+
+.landing-step-icon[data-tone='cyan'] { background: #cffafe; color: #0e7490; }
+.landing-step-icon[data-tone='blue'] { background: #dbeafe; color: #1d4ed8; }
+.landing-step-icon[data-tone='amber'] { background: #fef3c7; color: #92400e; }
+
+:root[data-theme='dark'] .landing-step-icon[data-tone] {
+  background: var(--surface);
+  color: var(--accent);
+}
+
+.landing-step-number {
+  color: var(--accent);
+  font-family: var(--font-display);
+  font-size: 1.75rem;
+  font-weight: 800;
 }
 
 .main .landing-steps h3 {
-  margin: 0.45rem 0 var(--space-1);
+  margin: 0;
   font-size: var(--fs-3);
 }
 
 .main .landing-steps p {
+  margin: 0;
   font-size: var(--fs-2);
-}
-
-@media (min-width: 48rem) {
-  .landing-steps {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-
-  .landing-steps li {
-    grid-template-columns: minmax(0, 1fr);
-    padding: var(--space-5);
-  }
-
-  .landing-steps li + li {
-    border-top: 0;
-    border-left: 1px solid var(--rule);
-  }
-
-  .main .landing-steps h3 {
-    margin-top: 0;
-  }
 }
 
 /* The station list, with an honest count. */
@@ -2329,10 +2530,7 @@ li:first-child > .product-row {
   gap: var(--space-1);
 }
 
-.main .landing-section-heading h2 {
-  margin: 0;
-}
-
+.main .landing-section-heading h2,
 .main .landing-section-heading p {
   margin: 0;
 }
@@ -2363,18 +2561,62 @@ li:first-child > .product-row {
   }
 }
 
-.landing-close {
+/* Delivery details, read from the station's own settings. */
+.landing-facts {
   display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.landing-facts li {
+  display: flex;
+  gap: var(--space-4);
+  padding: var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--card);
+}
+
+.landing-facts li > span:last-child {
+  display: grid;
+  gap: 0.2rem;
+}
+
+.landing-facts li span span {
+  color: var(--muted);
+  font-size: var(--fs-2);
+  line-height: 1.5;
+}
+
+.landing-fact-icon {
+  display: grid;
+  width: 2.75rem;
+  height: 2.75rem;
+  flex: none;
+  place-items: center;
+  border-radius: 0.75rem;
+  background: var(--surface);
+  color: var(--accent);
+}
+
+.landing-close {
+  background: var(--fill);
+}
+
+.landing-close-inner {
   justify-items: start;
   gap: var(--space-5);
-  padding-block: var(--space-7);
+  padding-block: var(--space-4) var(--space-7);
 }
 
 .main .landing .landing-close h2 {
-  max-width: 18ch;
+  max-width: 16ch;
   margin: 0;
-  font-size: clamp(1.875rem, 1.2rem + 2.6vw, 3rem);
-  line-height: 1.05;
+  font-size: clamp(2rem, 1.2rem + 3vw, 3.25rem);
+  line-height: 1.04;
 }
 
 /* ---------------------------------------------------------------- staff pages
@@ -2524,7 +2766,7 @@ li:first-child > .product-row {
   left: 50%;
   width: 1.25rem;
   height: 2px;
-  background: #102b49;
+  background: #082f49;
   box-shadow: 0 0 0 1px white;
   content: '';
   pointer-events: none;
@@ -2542,13 +2784,13 @@ li:first-child > .product-row {
 .delivery-dot {
   border: 3px solid white;
   border-radius: 50%;
-  background: #0753b5;
-  box-shadow: 0 0 0 2px #0753b5;
+  background: #0369a1;
+  box-shadow: 0 0 0 2px #0369a1;
 }
 
 .delivery-dot--rider {
-  background: #e7b23a;
-  box-shadow: 0 0 0 2px #102b49;
+  background: #fbbf24;
+  box-shadow: 0 0 0 2px #082f49;
 }
 
 /* The driver's cancel-delivery action: a solid danger button. */
@@ -2704,7 +2946,7 @@ li:first-child > .product-row {
 .delivery-map.leaflet-container .leaflet-bar a {
   width: 44px;
   height: 44px;
-  font-size: 24px;
+  font-size: var(--fs-4);
   line-height: 44px;
 }
 
@@ -2718,7 +2960,471 @@ li:first-child > .product-row {
   padding-block: 4px;
 }
 
-/* ---------------------------------------------------------------- motion */
+/* ---------------------------------------------------------------- light blue polish
+   Page-level touches from the light blue redesign. Colour comes from the tokens. */
+
+/* The stations page opens on a sky panel holding the title and the two searches. */
+.home-heading {
+  gap: var(--space-2);
+  padding: var(--space-5);
+  border-radius: 1.5rem;
+  background: var(--surface);
+}
+
+.main .station-card {
+  transition: transform 250ms cubic-bezier(0.16, 1, 0.3, 1), border-color 250ms, box-shadow 250ms;
+}
+
+.main a.station-card:hover {
+  border-color: var(--decor-strong);
+  box-shadow: 0 12px 24px -12px rgb(3 105 161 / 35%);
+}
+
+.station-card img {
+  transition: transform 600ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.main .station-card-placeholder {
+  background: var(--surface);
+}
+
+/* Keeps a sample card's footer inside the card when it shares a row with a taller card. */
+.main .station-card {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.product-row {
+  transition: background-color 160ms ease;
+}
+
+.product-row:not(.is-unavailable):hover {
+  background: var(--readonly-surface);
+}
+
+.main .cart-bar {
+  border-color: var(--fill-deep);
+  box-shadow: 0 0.75rem 1.5rem -0.5rem rgb(3 105 161 / 35%);
+}
+
+/* Sign-in pages sit on a sky panel; the form card floats on it. */
+.app-shell:has(.main > .auth) {
+  background: var(--surface);
+}
+
+.main .form-card.auth {
+  padding: var(--space-6) var(--space-5);
+  border-radius: 1.5rem;
+}
+
+.auth-steps {
+  display: flex;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.auth-steps li {
+  display: grid;
+  flex: 1 1 0;
+  gap: 0.35rem;
+  color: var(--muted);
+  font-size: var(--fs-1);
+  font-weight: 700;
+}
+
+.auth-steps li::before {
+  height: 4px;
+  border-radius: 999px;
+  background: var(--border);
+  content: '';
+}
+
+.auth-steps li[aria-current='step'] {
+  color: var(--accent);
+}
+
+.auth-steps li[aria-current='step']::before {
+  background: var(--accent);
+}
+
+/* ---------------------------------------------------------------- storefront (catalog)
+   A station banner with its photo and delivery facts, then products as cards. */
+
+.catalog {
+  display: grid;
+  gap: var(--space-5);
+}
+
+.catalog-hero {
+  display: grid;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 1.5rem;
+  background: var(--fill);
+  color: var(--on-fill);
+}
+
+.catalog-hero-photo {
+  position: relative;
+  min-height: 13rem;
+  overflow: hidden;
+}
+
+.catalog-hero-photo img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 600ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.catalog-hero-body {
+  display: grid;
+  align-content: center;
+  justify-items: start;
+  gap: var(--space-3);
+  padding: var(--space-5);
+}
+
+.main .catalog-hero h1 {
+  margin: 0;
+  color: var(--on-fill);
+  font-family: var(--font-display);
+  font-size: clamp(2rem, 1.4rem + 2vw, 2.75rem);
+  font-weight: 800;
+  line-height: 1.04;
+  letter-spacing: -0.03em;
+}
+
+.main .catalog-hero p {
+  margin: 0;
+  color: var(--on-fill-muted);
+}
+
+.main .catalog-hero .catalog-open {
+  color: var(--on-fill);
+  font-size: var(--fs-2);
+}
+
+.catalog-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+  gap: var(--space-2);
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.catalog-facts li {
+  padding: 0.6rem 0.8rem;
+  border-radius: 0.9rem;
+  background: rgb(255 255 255 / 70%);
+  color: var(--text);
+  font-size: var(--fs-2);
+  font-weight: 700;
+}
+
+:root[data-theme='dark'] .catalog-facts li {
+  background: rgb(255 255 255 / 10%);
+  color: var(--on-fill);
+}
+
+.main .catalog-change {
+  display: inline-flex;
+  min-height: var(--tap);
+  align-items: center;
+  color: var(--on-fill);
+}
+
+.catalog-hero :focus-visible {
+  outline-color: var(--on-fill);
+}
+
+@media (min-width: 52rem) {
+  .catalog-hero {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+  }
+
+  .catalog-hero-photo {
+    min-height: 18rem;
+  }
+
+  .catalog-hero-body {
+    padding: var(--space-6);
+  }
+}
+
+.product-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.product-card {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  height: 100%;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 1.25rem;
+  background: var(--card);
+}
+
+.product-card-art {
+  position: relative;
+  display: grid;
+  height: 10.5rem;
+  place-items: end center;
+  background: var(--surface);
+}
+
+.product-art {
+  position: relative;
+  display: grid;
+  place-items: end center;
+  padding-bottom: 0.5rem;
+}
+
+.product-art-shadow {
+  position: absolute;
+  bottom: 0.4rem;
+  width: 7rem;
+  height: 1rem;
+  border-radius: 50%;
+  background: var(--fill);
+}
+
+.product-art svg {
+  position: relative;
+  transition: transform 400ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.art-body { fill: var(--card); stroke: var(--decor-strong); stroke-width: 2.5; }
+.art-water { fill: var(--decor); opacity: 0.8; }
+.art-rib, .art-handle { fill: none; stroke: var(--decor-strong); stroke-width: 2; opacity: 0.6; }
+.art-handle { stroke: var(--accent); stroke-width: 6; stroke-linecap: round; opacity: 1; }
+.art-neck { fill: var(--fill); stroke: var(--decor-strong); stroke-width: 2; }
+.art-cap { fill: var(--accent); }
+.art-shine { fill: #ffffff; opacity: 0.7; }
+.art-label { fill: var(--card); }
+.art-label-text { fill: var(--accent); font: 800 10px system-ui, sans-serif; }
+
+.product-kind-tag {
+  position: absolute;
+  top: var(--space-3);
+  left: var(--space-3);
+  padding: 0.2rem 0.65rem;
+  border-radius: 999px;
+  background: var(--card);
+  color: var(--accent);
+  font-size: var(--fs-1);
+  font-weight: 700;
+}
+
+.product-kind-tag[data-kind='refill']::before { content: 'Refill'; }
+.product-kind-tag[data-kind='new_container']::before { content: 'New container'; }
+
+.product-card-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding-bottom: var(--space-4);
+  padding: var(--space-4);
+}
+
+.product-card-title {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.main .product-card h2 {
+  margin: 0;
+  font-size: var(--fs-3);
+  line-height: 1.25;
+}
+
+.main .product-card .price {
+  flex: none;
+  margin: 0;
+  color: var(--text);
+  font-size: var(--fs-3);
+  font-variant-numeric: tabular-nums;
+  font-weight: 800;
+}
+
+.main .product-card p {
+  margin: 0;
+  font-size: var(--fs-2);
+}
+
+.main .product-card .product-kind strong {
+  color: var(--text);
+}
+
+.main .product-card .product-description {
+  color: var(--text);
+}
+
+.product-card .product-buy {
+  margin-top: auto;
+  padding-bottom: 0;
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--rule);
+}
+
+.main .product-stock {
+  font-weight: 700;
+}
+
+.main .product-stock[data-stock='in'] { color: var(--success); }
+.main .product-stock[data-stock='low'] { color: var(--text); }
+.main .product-stock[data-stock='low']::before { content: '● '; color: var(--seal); }
+.main .product-stock[data-stock='out'] { color: var(--muted); }
+
+.main .product-card .stepper-add {
+  gap: 0.35rem;
+  display: inline-flex;
+  border-radius: 12px;
+}
+
+.product-card.is-unavailable .product-art {
+  opacity: 0.5;
+}
+
+.main .product-card.is-unavailable :is(h2, .price) {
+  color: var(--muted);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .catalog-hero:hover .catalog-hero-photo img {
+    transform: scale(1.04);
+  }
+
+  .product-card:hover .product-art svg {
+    transform: translateY(-6px) rotate(-3deg);
+  }
+}
+
+/* ---------------------------------------------------------------- motion
+   Only transform and opacity animate, so the compositor does the work. Nothing
+   moves when the visitor asks for reduced motion. */
+
+@media (prefers-reduced-motion: no-preference) {
+  .rise {
+    animation: rise 700ms cubic-bezier(0.16, 1, 0.3, 1) both;
+    animation-delay: var(--delay, 0ms);
+  }
+
+  .lift {
+    transition: transform 250ms cubic-bezier(0.16, 1, 0.3, 1), border-color 250ms, box-shadow 250ms;
+  }
+
+  .lift:hover,
+  .main a.station-card:hover {
+    transform: translateY(-4px);
+  }
+
+  .lift:hover {
+    border-color: var(--decor-strong);
+    box-shadow: 0 12px 24px -12px rgb(3 105 161 / 35%);
+  }
+
+  .station-card:hover img {
+    transform: scale(1.04);
+  }
+
+  .bob {
+    animation: bob 5s ease-in-out infinite;
+  }
+
+  .wave {
+    animation: wave 16s linear infinite;
+    will-change: transform;
+  }
+
+  .wave-back {
+    animation-duration: 26s;
+    animation-direction: reverse;
+  }
+
+  .bubbles span {
+    animation: bubble 8s ease-in infinite;
+  }
+
+  .marquee {
+    animation: marquee 80s linear infinite;
+    will-change: transform;
+  }
+
+  .landing-marquee:hover .marquee {
+    animation-play-state: paused;
+  }
+
+  .main .cart-bar {
+    animation: slide-up 600ms 300ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+
+  .main .form-card.auth {
+    animation: rise 600ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+}
+
+@keyframes bob {
+  50% {
+    transform: translateY(-10px);
+  }
+}
+
+@keyframes wave {
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+@keyframes bubble {
+  0% {
+    opacity: 0;
+    transform: translateY(0) scale(0.5);
+  }
+
+  20% {
+    opacity: 0.9;
+  }
+
+  100% {
+    opacity: 0;
+    transform: translateY(-22rem) scale(1);
+  }
+}
+
+@keyframes marquee {
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+@keyframes slide-up {
+  from {
+    transform: translateY(140%);
+  }
+}
+
+/* Reduced motion: switch off the remaining built-in effects. */
 
 @media (prefers-reduced-motion: reduce) {
   .main button {
@@ -2748,4 +3454,753 @@ li:first-child > .product-row {
     background: var(--seal-soft);
     box-shadow: 0 0 0 4px var(--seal-soft);
   }
+}
+
+/* ---------------------------------------------------------------- staff and rider pages */
+
+.num {
+  font-variant-numeric: tabular-nums;
+}
+
+.notice-success {
+  border-color: var(--success);
+}
+
+.main .notice-success p {
+  color: var(--success);
+}
+
+.main .btn-danger-solid {
+  border-color: var(--danger);
+  background: var(--danger);
+  color: var(--button-text);
+}
+
+.main .btn-danger-solid:hover:not(:disabled) {
+  border-color: var(--danger);
+  background: var(--danger);
+  color: var(--button-text);
+  filter: brightness(0.92);
+}
+
+.staff-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-3) var(--space-4);
+  margin-bottom: var(--space-5);
+}
+
+.staff-head-text {
+  flex: 1 1 18rem;
+  min-width: 0;
+}
+
+.main .staff-head h1 {
+  margin: 0;
+}
+
+.main .staff-head p {
+  max-width: 60ch;
+  margin: var(--space-2) 0 0;
+  color: var(--muted);
+}
+
+.staff-head-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.staff-page > h2 {
+  margin-block: var(--space-6) var(--space-3);
+}
+
+.cell-main,
+.cell-sub {
+  display: block;
+}
+
+.cell-main + .btn {
+  margin-top: var(--space-2);
+}
+
+.cell-sub {
+  color: var(--muted);
+  font-size: var(--fs-1);
+}
+
+.main .data-table .row-detail > td {
+  padding-block: var(--space-3);
+  background: var(--surface);
+}
+
+.main .data-table .row-detail p {
+  max-width: 60ch;
+  margin: 0 0 var(--space-3);
+  color: var(--text);
+  font-size: var(--fs-2);
+}
+
+.main .data-table .cell-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.staff-toolbar,
+.staff-filters {
+  margin-block: var(--space-4);
+}
+
+.staff-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.staff-filters > input {
+  flex: 1 1 16rem;
+  width: auto;
+  min-width: 12rem;
+}
+
+/* Status tabs: a segmented radio group inside the filters; arrow keys come from the native radios. */
+.status-tabs {
+  display: flex;
+  flex: 1 1 100%;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.status-tabs label {
+  position: relative;
+  display: inline-flex;
+}
+
+.main .status-tabs input[type='radio'] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.status-tabs label > span {
+  display: inline-flex;
+  min-height: var(--tap);
+  box-sizing: border-box;
+  align-items: center;
+  gap: var(--space-2);
+  padding-inline: var(--space-4);
+  border: 1.5px solid var(--border);
+  border-radius: 999px;
+  background: var(--card);
+  color: var(--text);
+  font-size: var(--fs-2);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.status-tabs input:hover:not(:checked) + span {
+  border-color: var(--accent);
+  background: var(--stamp-soft);
+}
+
+.status-tabs input:checked + span {
+  border-color: var(--accent);
+  background: var(--fill);
+  color: var(--on-fill);
+}
+
+.status-tabs input:focus-visible + span {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.status-tab-count {
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  opacity: 0.75;
+}
+
+.staff-count {
+  margin-block: 0 var(--space-3);
+  color: var(--muted);
+  font-size: var(--fs-1);
+}
+
+.staff-more {
+  display: flex;
+  justify-content: center;
+  margin-top: var(--space-4);
+}
+
+.main .btn-danger-outline {
+  border-color: var(--danger);
+  background: var(--card);
+  color: var(--danger);
+}
+
+.main .btn-danger-outline:hover:not(:disabled) {
+  border-color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 10%, var(--card));
+  color: var(--danger);
+}
+
+.staff-map {
+  margin-top: var(--space-6);
+}
+
+.staff-map > summary {
+  display: flex;
+  min-height: var(--tap);
+  align-items: center;
+  color: var(--accent);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+/* Phones: each order is a stacked card, same markup as the table. */
+@media (max-width: 640px) {
+  .main .table-wrap {
+    overflow: visible;
+    border: 0;
+    background: transparent;
+  }
+
+  .main .table-wrap > table.data-table,
+  .main .data-table tbody {
+    display: block;
+  }
+
+  .main .data-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .main .data-table tbody > tr:not(.row-detail) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      'order status'
+      'customer customer'
+      'address address'
+      'total total'
+      'rider rider'
+      'actions actions';
+    gap: var(--space-2) var(--space-3);
+    margin-top: var(--space-3);
+    padding: var(--space-4);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-card);
+    background: var(--card);
+  }
+
+  .main .data-table tbody > tr.row-detail {
+    display: block;
+    margin-top: calc(var(--space-2) * -1);
+    padding: var(--space-4);
+    border: 1px solid var(--border);
+    border-top: 0;
+    border-radius: 0 0 var(--radius-card) var(--radius-card);
+    background: var(--surface);
+  }
+
+  .main .data-table tbody td {
+    display: block;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .main .data-table .row-detail > td {
+    padding: 0;
+  }
+
+  .main .data-table .cell-order { grid-area: order; }
+  .main .data-table .cell-status { grid-area: status; align-self: start; }
+  .main .data-table .cell-customer { grid-area: customer; }
+  .main .data-table .cell-address { grid-area: address; }
+  .main .data-table .cell-total { grid-area: total; font-weight: 700; }
+  .main .data-table .cell-actions-col { grid-area: actions; }
+
+  .main .data-table .cell-rider {
+    display: flex;
+    grid-area: rider;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2) var(--space-3);
+  }
+
+  .main .data-table .cell-rider .cell-main + .btn {
+    margin-top: 0;
+  }
+
+  .main .data-table .btn,
+  .main .data-table .confirm-inline .btn,
+  .main .staff-more .btn {
+    min-height: 3rem;
+  }
+
+  .main .data-table .cell-actions .btn,
+  .main .data-table .cell-rider .btn,
+  .main .data-table .row-detail .btn,
+  .main .staff-more .btn {
+    min-width: 8rem;
+  }
+
+  .main .data-table .cell-actions .btn {
+    width: 100%;
+  }
+
+  .main .data-table .row-detail .btn-danger-outline {
+    width: 100%;
+  }
+
+  .main .data-table .confirm-inline {
+    min-width: 0;
+  }
+
+  .main .data-table .confirm-inline .btn {
+    flex: 1 1 8rem;
+  }
+
+  .main .staff-more .btn {
+    width: 100%;
+  }
+}
+
+.staff-filters > select {
+  flex: 0 1 12rem;
+  width: auto;
+}
+
+.staff-saving {
+  margin-inline-start: var(--space-2);
+  color: var(--muted);
+  font-size: var(--fs-1);
+}
+
+.main .table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--card);
+}
+
+.main .table-wrap > table.data-table {
+  display: table;
+  min-width: 100%;
+  margin: 0;
+}
+
+.main .data-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.main .data-table td p {
+  margin: var(--space-1) 0 0;
+  color: var(--muted);
+  font-size: var(--fs-1);
+}
+
+.main .data-table :is(td, th) {
+  white-space: normal;
+}
+
+.main .data-table .btn {
+  min-height: var(--tap);
+  padding-block: 0.35rem;
+  font-size: var(--fs-1);
+  white-space: nowrap;
+}
+
+.confirm-inline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 14rem;
+}
+
+.main .confirm-inline p {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--text);
+  font-size: var(--fs-2);
+}
+
+/* One status vocabulary: neutral while waiting, seal yellow for on its way, ink or red when closed. */
+.status-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: var(--fs-1);
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+.status-badge[data-status='out_for_delivery'] {
+  border-color: var(--seal);
+  background: var(--seal-soft);
+}
+
+.status-badge[data-status='delivered'],
+.status-badge[data-status='completed'] {
+  border-color: var(--success);
+  background: color-mix(in srgb, var(--success) 12%, var(--card));
+  color: var(--success);
+}
+
+.status-badge[data-status='cancelled'],
+.status-badge[data-status='canceled'] {
+  border-color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 10%, var(--card));
+  color: var(--danger);
+}
+
+/* Rider assignment picker: positioned inline (top, left, width), styled here. */
+.rider-picker {
+  position: fixed;
+  z-index: 1000;
+  box-sizing: border-box;
+  max-width: calc(100vw - 16px);
+  padding: var(--space-4);
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--card);
+  color: var(--text);
+  box-shadow: 0 0.5rem 1.5rem rgb(4 22 45 / 25%);
+}
+
+.rider-picker > label {
+  display: block;
+  margin-bottom: var(--space-2);
+}
+
+.rider-picker > input {
+  margin-bottom: var(--space-2);
+}
+
+.rider-list {
+  display: grid;
+  gap: var(--space-1);
+  max-height: 14rem;
+  padding: 2px;
+  overflow-y: auto;
+}
+
+.main .rider-option,
+.rider-option {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: var(--tap);
+  box-sizing: border-box;
+  padding: 0.35rem var(--space-3);
+  border: 1.5px solid var(--border);
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.rider-option:hover:not(:disabled) {
+  border-color: var(--accent);
+  background: var(--stamp-soft);
+  color: var(--text);
+}
+
+.rider-option[aria-selected='true'] {
+  border-color: var(--accent);
+  background: var(--surface);
+  color: var(--accent);
+}
+
+.rider-picker-actions {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+}
+
+/* ---- rider dashboard */
+
+.driver-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: var(--space-4);
+  margin-bottom: var(--space-5);
+}
+
+.main .driver-stat p {
+  margin: 0;
+}
+
+.main .driver-stat-label {
+  color: var(--muted);
+  font-size: var(--fs-2);
+}
+
+.main .driver-stat-number {
+  margin-block: var(--space-2);
+  font-size: var(--fs-5);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+}
+
+.main .driver-hint {
+  margin: var(--space-1) 0 0;
+  color: var(--muted);
+  font-size: var(--fs-1);
+}
+
+.driver-section > h2 {
+  font-size: var(--fs-4);
+}
+
+.driver-orders {
+  display: grid;
+  gap: var(--space-4);
+  margin-top: var(--space-5);
+}
+
+.driver-empty {
+  padding: var(--space-6) var(--space-4);
+  color: var(--muted);
+  text-align: center;
+}
+
+.driver-order {
+  padding: var(--space-4);
+  background: var(--bg);
+}
+
+.driver-order-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.main .driver-order-title {
+  font-size: var(--fs-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.driver-order-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+
+.driver-badge {
+  display: inline-flex;
+  min-height: var(--tap);
+  box-sizing: border-box;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  padding-inline: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  font-size: var(--fs-2);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.driver-total {
+  background: var(--card);
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.driver-status {
+  background: var(--surface);
+  color: var(--text);
+}
+
+.driver-status[data-status='out_for_delivery'] {
+  border-color: var(--seal);
+  background: var(--seal-soft);
+}
+
+.driver-status[data-status='delivered'] {
+  border-color: var(--success);
+  background: color-mix(in srgb, var(--success) 12%, var(--card));
+  color: var(--success);
+}
+
+.driver-status[data-status='cancelled'],
+.driver-status[data-status='canceled'] {
+  border-color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 10%, var(--card));
+  color: var(--danger);
+}
+
+.driver-details {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  align-items: start;
+  gap: var(--space-4) var(--space-5);
+  margin: var(--space-4) 0 0;
+}
+
+.driver-wide {
+  grid-column: 1 / -1;
+}
+
+.main .driver-details dt {
+  color: var(--muted);
+  font-size: var(--fs-1);
+  font-weight: 650;
+}
+
+.driver-details dd {
+  margin: var(--space-1) 0 0;
+  overflow-wrap: anywhere;
+}
+
+.driver-details dd a {
+  display: inline-flex;
+  min-height: var(--tap);
+  align-items: center;
+}
+
+.driver-window {
+  display: grid;
+  gap: var(--space-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.driver-window-label {
+  display: inline-block;
+  min-width: 3rem;
+  margin-right: var(--space-2);
+  color: var(--muted);
+  font-size: var(--fs-1);
+}
+
+.driver-order .delivery-panel {
+  margin-block: var(--space-4);
+}
+
+.delivery-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.delivery-actions .btn {
+  flex: 1 1 12rem;
+}
+
+.main .delivery-panel > p[role='status'] {
+  margin: var(--space-2) 0 0;
+  color: var(--text);
+}
+
+/* Cancelling is set apart from progress: its own ruled row, quiet until chosen. */
+.delivery-danger {
+  margin-top: var(--space-4);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--rule);
+}
+
+.main .delivery-danger .driver-cancel-button {
+  border-color: var(--danger);
+  background: transparent;
+  color: var(--danger);
+}
+
+.main .delivery-danger .driver-cancel-button:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--danger) 10%, var(--card));
+  filter: none;
+}
+
+.driver-form {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--card);
+}
+
+.driver-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.driver-controls .driver-qty {
+  flex: 0 0 7rem;
+  width: 7rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.main .driver-message {
+  min-height: 1.25em;
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--fs-1);
+}
+
+.main .driver-message[role='alert'] {
+  color: var(--danger);
+}
+
+.main .driver-cancelled p {
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+/* Password rules */
+.password-rules {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+  font-size: var(--fs-1);
+}
+
+.password-rule {
+  color: var(--muted);
+}
+
+.password-rule.is-met {
+  color: var(--success);
+}
+
+.password-rule-mark {
+  display: inline-block;
+  width: 1.25em;
 }

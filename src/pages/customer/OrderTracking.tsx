@@ -9,6 +9,7 @@ import { customerLoginPath } from '../../lib/navigation'
 import { formatPrice } from '../../lib/api/products'
 import PaymentStep from '../../components/PaymentStep'
 import { useStation } from '../../components/useStation'
+import { useReorder } from '../../components/useReorder'
 import { withTimeout } from '../../lib/network'
 import { fetchPaymentDetails, stationArea, type PaymentDetails } from '../../lib/stations'
 import { isDigitalPayment, paymentLabel, paymentStatusLabel } from '../../lib/payment'
@@ -60,6 +61,7 @@ function TrackingView({ orderId }: { orderId?: string }) {
   const [locationUnavailable, setLocationUnavailable] = useState(false)
   // Set when a refresh sees the order become delivered, so its stamp lands once.
   const [justDelivered, setJustDelivered] = useState(false)
+  const { reorder, busy, problem: reorderProblem } = useReorder()
 
   useEffect(() => {
     let active = true
@@ -234,6 +236,8 @@ function TrackingView({ orderId }: { orderId?: string }) {
               {sorted.map(item => {
                 const extra = details.get(item.id)
                 const state = orderState(item.status)
+                // Orders still in progress are tracked, not repeated.
+                const repeatable = state !== 'active' && (extra?.items.length ?? 0) > 0
                 return (
                   <li key={item.id} className="order-row">
                     <Stamp state={state} seal={item.status === 'out_for_delivery'} label={stampLabel(item)} size={36} />
@@ -248,6 +252,20 @@ function TrackingView({ orderId }: { orderId?: string }) {
                       {extra?.total != null && <strong>{formatPrice(extra.total)}</strong>}
                       <span className="order-status" data-state={state}>{statusLabel(item.status)}</span>
                     </div>
+                    {repeatable && (
+                      <div className="order-row-action">
+                        <button
+                          type="button"
+                          className="btn btn-secondary btn-compact"
+                          disabled={busy !== null}
+                          aria-label={`Reorder ${orderReference(item)}`}
+                          onClick={() => void reorder(item.id, extra?.items ?? [], 'that order')}
+                        >
+                          {busy === item.id ? 'Adding…' : 'Reorder'}
+                        </button>
+                        {reorderProblem?.key === item.id && <p role="alert">{reorderProblem.message}</p>}
+                      </div>
+                    )}
                   </li>
                 )
               })}
@@ -266,6 +284,7 @@ function TrackingView({ orderId }: { orderId?: string }) {
             userId={userId}
             stationPhone={primaryStation.phone}
             paymentDetails={paymentDetails}
+            reorder={{ busy: busy === order.id, disabled: busy !== null, problem: reorderProblem?.key === order.id ? reorderProblem.message : '', run: items => void reorder(order.id, items, 'that order') }}
           />
         )}
       </div>
@@ -273,7 +292,7 @@ function TrackingView({ orderId }: { orderId?: string }) {
   )
 }
 
-function OrderStatus({ order, details, justDelivered, destination, riderPosition, stale, locationUnavailable, userId, stationPhone, paymentDetails }: {
+function OrderStatus({ order, details, justDelivered, destination, riderPosition, stale, locationUnavailable, userId, stationPhone, paymentDetails, reorder }: {
   order: CustomerOrder
   details?: OrderDetails
   justDelivered: boolean
@@ -284,6 +303,7 @@ function OrderStatus({ order, details, justDelivered, destination, riderPosition
   userId: string
   stationPhone?: string
   paymentDetails: PaymentDetails
+  reorder: { busy: boolean; disabled: boolean; problem: string; run: (items: OrderDetails['items']) => void }
 }) {
   const state = orderState(order.status)
   const current = trackingStep(order.status)
@@ -338,6 +358,14 @@ function OrderStatus({ order, details, justDelivered, destination, riderPosition
                 )
               })}
             </ol>
+          )}
+          {state === 'delivered' && details && details.items.length > 0 && (
+            <div className="tracking-reorder">
+              <button type="button" className="btn btn-block" disabled={reorder.disabled} onClick={() => reorder.run(details.items)}>
+                {reorder.busy ? 'Adding to your cart…' : 'Reorder'}
+              </button>
+              {reorder.problem && <p role="alert">{reorder.problem}</p>}
+            </div>
           )}
           {state === 'cancelled' && (
             <div className="notice">
@@ -421,7 +449,7 @@ function OrderStatus({ order, details, justDelivered, destination, riderPosition
         {stationPhone && state === 'active' && (
           <div className="card-section tracking-detail">
             <a className="btn btn-secondary" href={`tel:${stationPhone}`}>Call the station</a>
-            <p className="muted-note">Call the station, not the rider, about this order.</p>
+            <p className="muted-note">To change or cancel this order, call the station, not the rider.</p>
           </div>
         )}
       </section>

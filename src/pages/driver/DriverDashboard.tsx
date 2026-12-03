@@ -1,14 +1,15 @@
 import { Link } from 'react-router-dom'
+import StaffPage from '../../components/StaffPage'
 import DriverDeliveries from './DriverDeliveries'
 
 export default function DriverDashboard() {
   return (
-    <main>
-      <header className="page-heading">
-        <h1>Driver Dashboard</h1>
-        <Link className="btn-text" to="/account">My profile</Link>
-      </header>
+    <StaffPage
+      title="Driver dashboard"
+      description="Your assigned deliveries for today."
+      actions={<Link className="btn btn-secondary" to="/account">My account</Link>}
+    >
       <DriverDeliveries />
-    </main>
+    </StaffPage>
   )
 }

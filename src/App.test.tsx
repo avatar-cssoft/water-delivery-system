@@ -136,9 +136,9 @@ describe('App routes (signed-out guest)', () => {
       expect(link).toHaveAttribute('href', '/stations')
     }
     expect(page.getByRole('link', { name: /Shop this station/ })).toHaveAttribute('href', '/catalog')
-    // Placeholder shops are labelled, can't be opened, and first-time visitors see no Reorder.
-    expect(page.getAllByText('Sample')).toHaveLength(3)
-    expect(page.getAllByText('Not taking orders')).toHaveLength(3)
+    // Sample listings stay off the landing page; first-time visitors see no Reorder.
+    expect(page.queryByText('Sample')).not.toBeInTheDocument()
+    expect(page.queryByText('Not taking orders')).not.toBeInTheDocument()
     expect(page.queryByText(/Reorder/)).not.toBeInTheDocument()
     expect(
       screen.queryByRole('heading', { name: 'Log in' }),
@@ -150,6 +150,7 @@ describe('App routes (signed-out guest)', () => {
     ['/register', 'Create an account'],
     ['/settings', 'Settings'],
     ['/accessibility', 'Accessibility'],
+    ['/help', 'Help'],
     ['/stations', 'Find your water station'],
     ['/cart', 'My cart'],
     ['/checkout', 'Checkout'],
@@ -225,10 +226,10 @@ describe('App routes (signed-out guest)', () => {
     renderAt('/settings')
 
     expect(
-      screen.queryByRole('link', { name: 'Address Logbook' }),
+      screen.queryByRole('link', { name: 'Address logbook' }),
     ).not.toBeInTheDocument()
     expect(
-      screen.queryByRole('link', { name: 'Change Password' }),
+      screen.queryByRole('link', { name: 'Change password' }),
     ).not.toBeInTheDocument()
     expect(
       screen.getByRole('link', { name: 'Accessibility' }),
@@ -248,7 +249,7 @@ describe('App routes (signed-out guest)', () => {
     renderAt('/settings')
 
     expect(
-      await screen.findByRole('link', { name: 'Change Password' }),
+      await screen.findByRole('link', { name: 'Change password' }),
     ).toHaveAttribute('href', '/account/change-password')
   })
 
@@ -295,11 +296,11 @@ describe('App routes (signed-out guest)', () => {
     renderAt('/account/address-logbook')
     expect(
       await screen.findByText(
-        'You must sign in to access the Address Logbook.',
+        'You must sign in to access the address logbook.',
       ),
     ).toBeInTheDocument()
     expect(
-      screen.queryByRole('button', { name: 'Add Address' }),
+      screen.queryByRole('button', { name: 'Add address' }),
     ).not.toBeInTheDocument()
   })
 
@@ -313,10 +314,10 @@ describe('App routes (signed-out guest)', () => {
     renderAt('/settings')
 
     fireEvent.click(
-      await screen.findByRole('link', { name: 'Address Logbook' }),
+      await screen.findByRole('link', { name: 'Address logbook' }),
     )
     expect(
-      await screen.findByRole('button', { name: 'Add Address' }),
+      await screen.findByRole('button', { name: 'Add address' }),
     ).toBeInTheDocument()
     expect(
       screen.getByRole('link', { name: /Back to Settings/ }),
@@ -344,7 +345,7 @@ describe('App routes (signed-out guest)', () => {
     renderAt('/employee')
 
     expect(
-      await screen.findByRole('heading', { name: 'Driver Dashboard' }),
+      await screen.findByRole('heading', { name: 'Driver dashboard' }),
     ).toBeInTheDocument()
     expect(window.location.pathname).toBe('/driver')
   })
@@ -354,7 +355,7 @@ describe('App routes (signed-out guest)', () => {
     renderAt('/driver')
 
     expect(
-      await screen.findByRole('heading', { name: 'Driver Dashboard' }),
+      await screen.findByRole('heading', { name: 'Driver dashboard' }),
     ).toBeInTheDocument()
     expect(window.location.pathname).toBe('/driver')
   })

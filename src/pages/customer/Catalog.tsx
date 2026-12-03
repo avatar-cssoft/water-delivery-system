@@ -1,8 +1,8 @@
-import ProductPhotoPlaceholder from '../../components/ProductPhotoPlaceholder'
+import ProductArt from '../../components/ProductArt'
 import { MinusIcon, PlusIcon } from '../../components/Icons'
 import { EmptyState, ErrorCard, Skeleton } from '../../components/Feedback'
 import { useCartCount } from '../../components/useCartCount'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import {
   getProducts,
   lineLimit,
@@ -18,7 +18,7 @@ import {
 } from '../../lib/api/products'
 import { getCart, removeOneFromCart, tryAddToCart } from '../../lib/cart'
 import { Link } from 'react-router-dom'
-import { stationArea, feeText, hoursText, minimumText, openStatus } from '../../lib/stations'
+import { orderableStations, stationArea, feeText, hoursText, minimumText, openStatus } from '../../lib/stations'
 import { useStation } from '../../components/useStation'
 import { cartSubtotal } from '../../lib/pricing'
 
@@ -133,7 +133,10 @@ export default function Catalog() {
       return
     }
     const quantity = getCart().find(item => item.product.id === product.id)?.quantity ?? 0
-    setFeedback({ added: true, message: `Added ${quantity} × ${product.name}` })
+    const closedNote = status && !status.open
+      ? ` The station is closed now; ${status.label.replace(/^Closed,? ?/, '') || 'orders resume when it opens'}.`
+      : ''
+    setFeedback({ added: true, message: `Added ${quantity} × ${product.name}.${closedNote}` })
   }
 
   function handleRemoveOne(product: Product) {
@@ -144,88 +147,99 @@ export default function Catalog() {
   }
 
   return (
-    <main className="page page-column catalog">
-      <div className="card">
-        <header className="station-strip">
-          <div>
-            <h1>{primaryStation.name}</h1>
-            <p>{stationArea(primaryStation)}</p>
-            <ul className="station-facts" aria-label="Delivery details">
-              {status && <li className="station-open" data-open={status.open}><strong>{status.label}</strong></li>}
-              {[feeText(primaryStation), minimumText(primaryStation), hoursText(primaryStation)]
-                .filter((fact): fact is string => Boolean(fact))
-                .map(fact => <li key={fact}>{fact}</li>)}
-            </ul>
-          </div>
-          <Link to="/stations">Change station</Link>
-        </header>
-        {status && !status.open && (
-          <div className="card-section">
-            <div className="notice notice-attention">
-              <p>The station is closed right now. You can fill your cart, but it can only take orders during its hours.</p>
-            </div>
+    <main className="page catalog">
+      <header className="catalog-hero">
+        {primaryStation.photo && (
+          <div className="catalog-hero-photo">
+            <img src={primaryStation.photo} alt={`${primaryStation.name} storefront`} width="930" height="610" />
           </div>
         )}
+        <div className="catalog-hero-body">
+          {status && (
+            <p className="catalog-open station-open" data-open={status.open}><strong>{status.label}</strong></p>
+          )}
+          <h1>{primaryStation.name}</h1>
+          <p>{stationArea(primaryStation)}</p>
+          <ul className="catalog-facts" aria-label="Delivery details">
+            {[feeText(primaryStation), minimumText(primaryStation), hoursText(primaryStation)]
+              .filter((fact): fact is string => Boolean(fact))
+              .map(fact => <li key={fact}>{fact}</li>)}
+          </ul>
+          {orderableStations.length > 1 && <Link className="catalog-change" to="/stations">Change station</Link>}
+        </div>
+      </header>
 
-        {loading ? (
-          <div className="card-section"><Skeleton label="Loading products..." /></div>
-        ) : error ? (
-          <div className="card-section">
-            <ErrorCard message={error} onRetry={() => {
-              setLoading(true)
-              setLoadAttempt(attempt => attempt + 1)
-            }} />
-          </div>
-        ) : listedProducts.length === 0 ? (
-          <EmptyState message="No products available yet.">
-            <Link className="btn" to="/stations">Browse stations</Link>
-          </EmptyState>
-        ) : (
-          <ul className="product-rows" role="list">
-            {listedProducts.map(product => {
-              const inCart = cart.find(item => item.product.id === product.id)?.quantity ?? 0
-              const unavailable = !product.available || product.stock <= 0
-              const atStockLimit = !unavailable && inCart >= product.stock
-              const atCap = !unavailable && !atStockLimit && inCart >= lineLimit(product)
-              const atLimit = atStockLimit || atCap
-              const kind = productKind(product)
-              const reasonId = `product-reason-${product.id}`
-              const bulk = (product.tiers ?? []).filter(tier => tier.unitPrice < product.price)
-              return (
-                <li key={product.id}>
-                  <article className={unavailable ? 'product-row is-unavailable' : 'product-row'}>
-                    <ProductPhotoPlaceholder />
-                    <div className="product-info">
+      {status && !status.open && (
+        <div className="notice notice-attention">
+          <p>You can fill your cart now. The station only takes orders during its hours.</p>
+        </div>
+      )}
+
+      {loading ? (
+        <div className="card card-section"><Skeleton label="Loading products..." /></div>
+      ) : error ? (
+        <ErrorCard message={error} onRetry={() => {
+          setLoading(true)
+          setLoadAttempt(attempt => attempt + 1)
+        }} />
+      ) : listedProducts.length === 0 ? (
+        <EmptyState message="No products available yet.">
+          <Link className="btn" to="/stations">Browse stations</Link>
+        </EmptyState>
+      ) : (
+        <ul className="product-grid" role="list">
+          {listedProducts.map((product, index) => {
+            const inCart = cart.find(item => item.product.id === product.id)?.quantity ?? 0
+            const unavailable = !product.available || product.stock <= 0
+            const atStockLimit = !unavailable && inCart >= product.stock
+            const atCap = !unavailable && !atStockLimit && inCart >= lineLimit(product)
+            const atLimit = atStockLimit || atCap
+            const kind = productKind(product)
+            const reasonId = `product-reason-${product.id}`
+            const bulk = (product.tiers ?? []).filter(tier => tier.unitPrice < product.price)
+            // Plenty in stock is the default, so only the exceptions are worth saying.
+            const lowStock = !unavailable && product.stock <= 5
+            const stockText = unavailable ? 'Out of stock' : lowStock ? `Only ${product.stock} left` : null
+            return (
+              <li key={product.id} className="rise" style={{ '--delay': `${Math.min(index, 8) * 60}ms` } as CSSProperties}>
+                <article className={unavailable ? 'product-card lift is-unavailable' : 'product-card lift'}>
+                  <div className="product-card-art">
+                    <ProductArt name={product.name} containerSize={product.containerSize} kind={kind} />
+                    {/* The label is drawn by CSS from data-kind; the card text below says it in words. */}
+                    <span className="product-kind-tag" data-kind={kind} aria-hidden="true" />
+                  </div>
+                  <div className="product-card-body">
+                    <div className="product-card-title">
                       <h2>{product.name}</h2>
-                      <p className="product-kind" data-kind={kind}>
-                        <strong>{kind === 'refill' ? 'Refill' : 'New container with water'}</strong>
-                        {' · '}<span>{formatContainerSize(product.containerSize)}</span>
-                      </p>
-                      <p className="product-kind-note">
-                        {kind === 'refill'
-                          ? 'Have your empty jug ready. The rider swaps it for a full one.'
-                          : 'Includes a new container, so there is nothing to swap.'}
-                      </p>
-                      {product.description && <p>{product.description}</p>}
                       <p
                         key={product.price}
                         className={repriced.has(product.id) ? 'price price-flash' : 'price'}
                       >
                         {formatPrice(product.price)} each
                       </p>
-                      {bulk.map(tier => (
-                        <p key={tier.minQuantity} className="price-bulk">
-                          {tier.minQuantity}+ at {formatPrice(tier.unitPrice)} each (bulk price)
-                        </p>
-                      ))}
-                      {inCart > 1 && unitPriceFor(product, inCart) < product.price && (
-                        <p className="price-bulk">
-                          Your cart: {inCart} × {formatPrice(unitPriceFor(product, inCart))} (bulk price)
-                        </p>
-                      )}
                     </div>
+                    <p className="product-kind" data-kind={kind}>
+                      <strong>{kind === 'refill' ? 'Refill' : 'New container with water'}</strong>
+                      {' · '}<span>{formatContainerSize(product.containerSize)}</span>
+                    </p>
+                    <p className="product-kind-note">
+                      {kind === 'refill'
+                        ? 'Have your empty jug ready. The rider swaps it for a full one.'
+                        : 'Includes a new container, so there is nothing to swap.'}
+                    </p>
+                    {product.description && <p className="product-description">{product.description}</p>}
+                    {bulk.map(tier => (
+                      <p key={tier.minQuantity} className="price-bulk">
+                        {tier.minQuantity}+ at {formatPrice(tier.unitPrice)} each (bulk price)
+                      </p>
+                    ))}
+                    {inCart > 1 && unitPriceFor(product, inCart) < product.price && (
+                      <p className="price-bulk">
+                        Your cart: {inCart} × {formatPrice(unitPriceFor(product, inCart))} (bulk price)
+                      </p>
+                    )}
                     <div className="product-buy">
-                      <p id={reasonId}>{unavailable ? 'Out of stock' : product.stock <= 5 ? `Only ${product.stock} left` : 'In stock'}</p>
+                      {stockText && <p id={reasonId} className="product-stock" data-stock={unavailable ? 'out' : 'low'}>{stockText}</p>}
                       <div className="stepper" role="group" aria-label={`${product.name} quantity`}>
                         {inCart > 0 && (
                           <button
@@ -251,19 +265,19 @@ export default function Catalog() {
                           disabled={unavailable || atLimit}
                           onClick={() => handleAddToCart(product)}
                         >
-                          {inCart > 0 ? <PlusIcon /> : 'Add'}
+                          {inCart > 0 ? <PlusIcon /> : <><PlusIcon size={18} />Add</>}
                         </button>
                       </div>
                       {atStockLimit && <p id={`${reasonId}-limit`} className="basis-full">All available units are in your cart.</p>}
                       {atCap && <p id={`${reasonId}-limit`} className="basis-full">You can order at most {Math.min(lineLimit(product), MAX_LINE_QUANTITY)} at a time.</p>}
                     </div>
-                  </article>
-                </li>
-              )
-            })}
-          </ul>
-        )}
-      </div>
+                  </div>
+                </article>
+              </li>
+            )
+          })}
+        </ul>
+      )}
 
       <div role="status" aria-atomic="true">
         {feedback && (feedback.added ? (

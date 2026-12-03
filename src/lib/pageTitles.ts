@@ -10,6 +10,7 @@ const TITLES: [RegExp, string][] = [
   [/^\/account\/address-logbook$/, 'Saved addresses'],
   [/^\/account\/change-password$/, 'Change password'],
   [/^\/settings$/, 'Settings'],
+  [/^\/help$/, 'Help'],
   [/^\/accessibility$/, 'Accessibility'],
   [/^\/catalog$/, 'Products'],
   [/^\/cart$/, 'My cart'],

@@ -1,7 +1,9 @@
 import ProductPhotoPlaceholder from '../../components/ProductPhotoPlaceholder'
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
-import { appPath } from '../../lib/navigation'
+import { Skeleton } from '../../components/Feedback'
+import StaffPage from '../../components/StaffPage'
 
 type Product = {
   id: number
@@ -16,6 +18,8 @@ type Product = {
 function Products() {
   const [products, setProducts] = useState<Product[]>([])
   const [loading, setLoading] = useState(true)
+  const [notice, setNotice] = useState<{ kind: 'error' | 'success'; text: string } | null>(null)
+  const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null)
 
   const [name, setName] = useState('')
   const [description, setDescription] = useState('')
@@ -90,11 +94,11 @@ function Products() {
 
     if (error) {
       console.error(error)
-      alert(error.message)
+      setNotice({ kind: 'error', text: 'The product could not be saved. Check the details and try again.' })
       return
     }
 
-    alert('Product added successfully.')
+    setNotice({ kind: 'success', text: 'Product added.' })
 
     await getProducts()
     resetForm()
@@ -145,24 +149,18 @@ function Products() {
 
     if (error) {
       console.error(error)
-      alert(error.message)
+      setNotice({ kind: 'error', text: 'The changes could not be saved. Check the details and try again.' })
       return
     }
 
-    alert('Product updated successfully.')
+    setNotice({ kind: 'success', text: 'Product updated.' })
 
     await getProducts()
     resetForm()
   }
 
   const deleteProduct = async (id: number) => {
-    const confirmed = window.confirm(
-      'Are you sure you want to delete this product?',
-    )
-
-    if (!confirmed) {
-      return
-    }
+    setConfirmDeleteId(null)
 
     const { error } = await supabase
       .from('products')
@@ -172,46 +170,57 @@ function Products() {
     if (error) {
       console.error(error)
       // 23503: the product is on past orders, which must keep their history lines.
-      alert(error.code === '23503'
-        ? 'This product is on past orders, so it can’t be deleted. Edit it and untick Listed to hide it from customers instead.'
-        : error.message)
+      setNotice({
+        kind: 'error',
+        text: error.code === '23503'
+          ? 'This product is on past orders, so it can’t be deleted. Edit it and untick Show in customer catalog to hide it from customers instead.'
+          : 'The product could not be deleted. Try again.',
+      })
       return
     }
 
-    alert('Product deleted successfully.')
+    setNotice({ kind: 'success', text: 'Product deleted.' })
 
     await getProducts()
   }
 
   return (
-    <div>
-      <h1>Products</h1>
+    <StaffPage
+      title="Products"
+      description="What customers can order, with price and stock."
+      actions={
+        <>
+          <Link className="btn btn-secondary" to="/admin">
+            Back to admin
+          </Link>
 
-      <div className="flex flex-wrap gap-3">
-        <button onClick={() => (window.location.href = appPath('/admin'))}>
-          Back to Admin Dashboard
-        </button>
-
-
-        <button
-          onClick={() => {
-            if (showForm) {
-              resetForm()
-            } else {
-              setShowForm(true)
-            }
-          }}
-        >
-          {showForm ? 'Cancel' : 'Add Product'}
-        </button>
-      </div>
+          <button
+            className="btn"
+            onClick={() => {
+              if (showForm) {
+                resetForm()
+              } else {
+                setShowForm(true)
+              }
+            }}
+          >
+            {showForm ? 'Cancel' : 'Add product'}
+          </button>
+        </>
+      }
+    >
+      {notice && (
+        <div className={`notice ${notice.kind === 'error' ? 'notice-error' : 'notice-success'}`}>
+          <p role={notice.kind === 'error' ? 'alert' : 'status'}>{notice.text}</p>
+        </div>
+      )}
 
       {showForm && (
         <form className="product-editor" onSubmit={editingProduct ? saveProduct : addProduct}>
-          <h2>{editingProduct ? 'Edit Product' : 'Add Product'}</h2>
+          <h2>{editingProduct ? 'Edit product' : 'Add product'}</h2>
 
           <div>
-            <label htmlFor="product-name">Product Name</label>
+            <label htmlFor="product-name">Product name</label>
             <input
               id="product-name"
               type="text"
@@ -256,7 +265,7 @@ function Products() {
           </div>
 
           <div>
-            <label htmlFor="product-size">Container Size</label>
+            <label htmlFor="product-size">Container size</label>
 
             <input
               id="product-size"
@@ -288,34 +297,33 @@ function Products() {
             Show in customer catalog
           </label>
 
-          <button type="submit">
-            {editingProduct ? 'Save Changes' : 'Add Product'}
+          <button type="submit" className="btn">
+            {editingProduct ? 'Save changes' : 'Add product'}
           </button>
 
           {editingProduct && (
-            <button type="button" onClick={resetForm}>
+            <button type="button" className="btn btn-secondary" onClick={resetForm}>
               Cancel Edit
             </button>
           )}
         </form>
       )}
 
-      <hr />
-
-      <h3>Product List</h3>
+      <h2>All products</h2>
 
       {loading ? (
-        <p>Loading products...</p>
+        <Skeleton label="Loading products..." rows={3} />
       ) : products.length === 0 ? (
         <p>No products available.</p>
       ) : (
-        <table border={1}>
+        <div className="table-wrap">
+        <table className="data-table">
           <thead>
             <tr>
               <th>ID</th>
               <th>Product</th>
               <th>Description</th>
-              <th>Container Size</th>
+              <th>Container size</th>
               <th>Price</th>
               <th>Stock</th>
               <th>Actions</th>
@@ -325,7 +333,7 @@ function Products() {
           <tbody>
             {products.map((product) => (
               <tr key={product.id}>
-                <td>{product.id}</td>
+                <td className="num">{product.id}</td>
                 <td>
                   <div className="inventory-product">
                     <ProductPhotoPlaceholder />
@@ -334,25 +342,37 @@ function Products() {
                 </td>
                 <td>{product.description || 'No description'}</td>
                 <td>{product.container_size}</td>
-                <td>₱{Number(product.price).toFixed(2)}</td>
-                <td>{product.stock}</td>
+                <td className="num">₱{Number(product.price).toFixed(2)}</td>
+                <td className="num">{product.stock}</td>
                 <td>
-                  <button onClick={() => startEdit(product)}>
-                    Edit
-                  </button>
-
-                  {' '}
-
-                  <button onClick={() => deleteProduct(product.id)}>
-                    Delete
-                  </button>
+                  {confirmDeleteId === product.id ? (
+                    <div className="confirm-inline" role="group" aria-label={`Delete ${product.name}`}>
+                      <p>Delete {product.name}? This cannot be undone.</p>
+                      <button className="btn btn-danger-solid" onClick={() => deleteProduct(product.id)}>
+                        Yes, delete
+                      </button>
+                      <button className="btn btn-secondary" onClick={() => setConfirmDeleteId(null)}>
+                        Keep product
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="actions">
+                      <button className="btn btn-secondary" onClick={() => startEdit(product)}>
+                        Edit
+                      </button>
+                      <button className="btn btn-secondary btn-danger" onClick={() => setConfirmDeleteId(product.id)}>
+                        Delete
+                      </button>
+                    </div>
+                  )}
                 </td>
               </tr>
             ))}
           </tbody>
         </table>
+        </div>
       )}
-    </div>
+    </StaffPage>
   )
 }
 

@@ -1,11 +1,14 @@
 
-import { useEffect, useState } from 'react'
+import { Fragment, useEffect, useState } from 'react'
 import { getCurrentUserRole } from '../../lib/api/auth'
 import { supabase } from '../../lib/supabase'
 import { appPath } from '../../lib/navigation'
 import DeliveryMap from '../../components/DeliveryMap'
 import PaymentReview from '../../components/PaymentReview'
 import { deliveryPoint } from '../../lib/deliveryMap'
+import { Skeleton } from '../../components/Feedback'
+import StaffPage from '../../components/StaffPage'
+import StaffAddress from '../../components/StaffAddress'
 
 type Profile = {
   id: string
@@ -29,19 +32,6 @@ type Order = {
   profiles: Profile | Profile[] | null
 }
 
-function getAddressParts(deliveryAddress: string) {
-  const [addressLine = '', barangay = '', city = '', province = '', ...others] =
-    deliveryAddress.split(',').map((part) => part.trim())
-
-  return {
-    addressLine,
-    barangay,
-    city,
-    province,
-    others: others.filter(Boolean).join(', '),
-  }
-}
-
 const statusOptions = [
   'pending',
   'preparing',
@@ -57,6 +47,7 @@ function Orders() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
+  const [expandedId, setExpandedId] = useState<number | null>(null)
   const [updatingId, setUpdatingId] = useState<number | null>(null)
   const [searchTerm, setSearchTerm] = useState('')
   const [statusFilter, setStatusFilter] = useState('all')
@@ -71,14 +62,14 @@ function Orders() {
       : order.profiles
 
     if (!profile) {
-      return 'Unknown Customer'
+      return 'Unknown customer'
     }
 
     const firstName = profile.first_name?.trim() ?? ''
     const lastName = profile.last_name?.trim() ?? ''
     const fullName = `${firstName} ${lastName}`.trim()
 
-    return fullName || 'Unknown Customer'
+    return fullName || 'Unknown customer'
   }
 
   function formatDate(date: string) {
@@ -179,8 +170,6 @@ function Orders() {
         `)
         .order('created_at', { ascending: false })
 
-      console.log('Orders returned by Supabase:', data)
-      console.log('Orders query error:', queryError)
 
       if (queryError) {
         setError(`Could not load orders: ${queryError.message}`)
@@ -247,60 +236,59 @@ function Orders() {
   }
 
   return (
-    <div style={pageStyle}>
-      <h1>Customer Orders</h1>
-      <p>View customer orders and update their delivery status.</p>
+    <StaffPage
+      title="Orders"
+      description="View customer orders and update their delivery status."
+      actions={
+        <>
+          <button
+            type="button"
+            className="btn btn-secondary"
+            onClick={() => {
+              window.location.href = appPath('/employee')
+            }}
+          >
+            Back to dashboard
+          </button>
 
-      <div style={actionsStyle}>
-        <button
-          type="button"
-          onClick={() => {
-            window.location.href = appPath('/employee')
-          }}
-          style={buttonStyle}
-        >
-          Back to Dashboard
-        </button>
-
-        <button
-          type="button"
-          onClick={() => void loadOrders()}
-          disabled={loading || updatingId !== null}
-          style={buttonStyle}
-        >
-          {loading ? 'Loading...' : 'Refresh Orders'}
-        </button>
-      </div>
-
+          <button
+            type="button"
+            className="btn"
+            onClick={() => void loadOrders()}
+            disabled={loading || updatingId !== null}
+          >
+            {loading ? 'Loading...' : 'Refresh orders'}
+          </button>
+        </>
+      }
+    >
       {error && (
-        <div role="alert" style={errorStyle}>
-          <strong>Error:</strong> {error}
+        <div className="notice notice-error">
+          <p role="alert">{error}</p>
         </div>
       )}
 
       {message && (
-        <p role="status" style={successStyle}>
-          {message}
-        </p>
+        <div className="notice notice-success">
+          <p role="status">{message}</p>
+        </div>
       )}
 
-      <div style={filterContainerStyle}>
+      <div className="staff-filters">
         <input
           type="search"
           aria-label="Search orders"
           placeholder="Search reference, customer, address, or status..."
           value={searchTerm}
           onChange={(event) => setSearchTerm(event.target.value)}
-          style={searchStyle}
         />
 
         <select
           aria-label="Filter by status"
           value={statusFilter}
           onChange={(event) => setStatusFilter(event.target.value)}
-          style={selectStyle}
         >
-          <option value="all">All Statuses</option>
+          <option value="all">All statuses</option>
 
           {statusOptions.map((status) => (
             <option key={status} value={status}>
@@ -311,7 +299,7 @@ function Orders() {
       </div>
 
       {loading ? (
-        <p>Loading orders...</p>
+        <Skeleton label="Loading orders..." rows={3} />
       ) : filteredOrders.length === 0 ? (
         <p>
           {searchTerm || statusFilter !== 'all'
@@ -321,25 +309,20 @@ function Orders() {
       ) : (
         <>
           <p>
-            Showing <strong>{filteredOrders.length}</strong> of{' '}
-            <strong>{orders.length}</strong> orders.
+            Showing <strong className="num">{filteredOrders.length}</strong> of{' '}
+            <strong className="num">{orders.length}</strong> orders.
           </p>
 
-          <div style={{ overflowX: 'auto' }}>
-            <table style={tableStyle}>
+          <div className="table-wrap">
+            <table className="data-table">
               <thead>
-                <tr style={{ backgroundColor: 'var(--surface)' }}>
-                  <th style={cellStyle}>Order Reference #</th>
-                  <th style={cellStyle}>Customer Name</th>
-                  <th style={cellStyle}>Order Date</th>
-                  <th style={cellStyle}>Address Line</th>
-                  <th style={cellStyle}>Barangay</th>
-                  <th style={cellStyle}>City</th>
-                  <th style={cellStyle}>Province</th>
-                  <th style={cellStyle}>Others</th>
-                  <th style={cellStyle}>Delivery Details</th>
-                  <th style={cellStyle}>Total Amount</th>
-                  <th style={cellStyle}>Status</th>
+                <tr>
+                  <th scope="col">Order</th>
+                  <th scope="col">Customer</th>
+                  <th scope="col">Delivery address</th>
+                  <th scope="col">Total</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">Details</th>
                 </tr>
               </thead>
 
@@ -349,90 +332,87 @@ function Orders() {
                     ? statusOptions
                     : [order.status, ...statusOptions]
 
-                  const addressParts = getAddressParts(
-                    order.delivery_address,
-                  )
-
                   const point = deliveryPoint(order)
+                  const hasDetails = Boolean(order.delivery_instructions) || Boolean(point)
+                  const open = expandedId === order.id
+                  const detailId = `order-detail-${order.id}`
 
                   return (
-                    <tr key={order.id}>
-                      <td style={cellStyle}>
-                        {getOrderReference(order)}
-                      </td>
+                    <Fragment key={order.id}>
+                      <tr>
+                        <td>
+                          <span className="cell-main num">{getOrderReference(order)}</span>
+                          <span className="cell-sub">{formatDate(order.order_date)}</span>
+                        </td>
 
-                      <td style={cellStyle}>
-                        {getCustomerName(order)}
-                      </td>
+                        <td>{getCustomerName(order)}</td>
 
-                      <td style={cellStyle}>
-                        {formatDate(order.order_date)}
-                      </td>
+                        <td>
+                          <StaffAddress address={order.delivery_address} />
+                        </td>
 
-                      <td style={cellStyle}>
-                        {addressParts.addressLine || '—'}
-                      </td>
+                        <td>
+                          <span className="num">₱{Number(order.total_amount).toFixed(2)}</span>
+                          <PaymentReview orderId={order.id} />
+                        </td>
 
-                      <td style={cellStyle}>
-                        {addressParts.barangay || '—'}
-                      </td>
+                        <td>
+                          <select
+                            aria-label={`Status for order ${getOrderReference(order)}`}
+                            value={order.status}
+                            disabled={updatingId !== null}
+                            onChange={(event) =>
+                              void updateStatus(order, event.target.value)
+                            }
+                          >
+                            {options.map((status) => (
+                              <option key={status} value={status}>
+                                {formatStatus(status)}
+                              </option>
+                            ))}
+                          </select>
 
-                      <td style={cellStyle}>
-                        {addressParts.city || '—'}
-                      </td>
+                          {updatingId === order.id && (
+                            <span className="staff-saving" role="status"> Saving...</span>
+                          )}
+                        </td>
 
-                      <td style={cellStyle}>
-                        {addressParts.province || '—'}
-                      </td>
+                        <td>
+                          {hasDetails ? (
+                            <button
+                              type="button"
+                              className="btn btn-secondary"
+                              aria-expanded={open}
+                              aria-controls={detailId}
+                              aria-label={`${open ? 'Hide' : 'Show'} details for order ${getOrderReference(order)}`}
+                              onClick={() => setExpandedId(open ? null : order.id)}
+                            >
+                              {open ? 'Hide' : 'Details'}
+                            </button>
+                          ) : (
+                            '—'
+                          )}
+                        </td>
+                      </tr>
 
-                      <td style={cellStyle}>
-                        {addressParts.others || '—'}
-                      </td>
+                      {open && hasDetails && (
+                        <tr id={detailId} className="row-detail">
+                          <td colSpan={6}>
+                            {order.delivery_instructions && (
+                              <p>
+                                <strong>Delivery notes:</strong> {order.delivery_instructions}
+                              </p>
+                            )}
 
-                      <td style={cellStyle}>
-                        {order.delivery_instructions && (
-                          <p>{order.delivery_instructions}</p>
-                        )}
-
-                        {point ? (
-                          <details>
-                            <summary>Preview drop-off map</summary>
-                            <DeliveryMap
-                              markers={[{ ...point, label: 'Drop-off' }]}
-                            />
-                          </details>
-                        ) : (
-                          !order.delivery_instructions && '—'
-                        )}
-                      </td>
-
-                      <td style={cellStyle}>
-                        ₱{Number(order.total_amount).toFixed(2)}
-                        <PaymentReview orderId={order.id} />
-                      </td>
-
-                      <td style={cellStyle}>
-                        <select
-                          aria-label={`Status for order ${getOrderReference(order)}`}
-                          value={order.status}
-                          disabled={updatingId !== null}
-                          onChange={(event) =>
-                            void updateStatus(order, event.target.value)
-                          }
-                          style={selectStyle}
-                        >
-                          {options.map((status) => (
-                            <option key={status} value={status}>
-                              {formatStatus(status)}
-                            </option>
-                          ))}
-                        </select>
-
-                        {updatingId === order.id && (
-                          <span> Saving...</span>
-                        )}
-                      </td>
-                    </tr>
+                            {point && (
+                              <DeliveryMap
+                                markers={[{ ...point, label: 'Drop-off' }]}
+                              />
+                            )}
+                          </td>
+                        </tr>
+                      )}
+                    </Fragment>
                   )
                 })}
               </tbody>
@@ -440,85 +420,8 @@ function Orders() {
           </div>
         </>
       )}
-    </div>
+    </StaffPage>
   )
-}
-
-const pageStyle: React.CSSProperties = {
-  padding: '24px',
-  color: 'var(--text)',
-}
-
-const actionsStyle: React.CSSProperties = {
-  display: 'flex',
-  flexWrap: 'wrap',
-  gap: '10px',
-  marginBottom: '20px',
-}
-
-const filterContainerStyle: React.CSSProperties = {
-  display: 'flex',
-  flexWrap: 'wrap',
-  gap: '12px',
-  marginBottom: '20px',
-  alignItems: 'center',
-}
-
-const searchStyle: React.CSSProperties = {
-  flex: '1 1 280px',
-  minWidth: '200px',
-  padding: '10px 12px',
-  border: '1px solid var(--border)',
-  borderRadius: '5px',
-  backgroundColor: 'var(--surface)',
-  color: 'var(--text)',
-  font: 'inherit',
-}
-
-const buttonStyle: React.CSSProperties = {
-  padding: '10px 16px',
-  cursor: 'pointer',
-  border: '1px solid var(--accent)',
-  borderRadius: '5px',
-  backgroundColor: 'var(--accent)',
-  color: 'var(--button-text)',
-}
-
-const tableStyle: React.CSSProperties = {
-  width: '100%',
-  minWidth: '1100px',
-  borderCollapse: 'collapse',
-  backgroundColor: 'var(--card)',
-}
-
-const cellStyle: React.CSSProperties = {
-  border: '1px solid var(--border)',
-  padding: '10px',
-  textAlign: 'left',
-  color: 'var(--text)',
-  verticalAlign: 'middle',
-}
-
-const selectStyle: React.CSSProperties = {
-  padding: '8px 12px',
-  minWidth: '150px',
-  borderRadius: '5px',
-  border: '1px solid var(--border)',
-  backgroundColor: 'var(--surface)',
-  color: 'var(--text)',
-  cursor: 'pointer',
-}
-
-const errorStyle: React.CSSProperties = {
-  padding: '12px',
-  marginBottom: '16px',
-  backgroundColor: '#fee2e2',
-  color: '#991b1b',
-  borderRadius: '6px',
-}
-
-const successStyle: React.CSSProperties = {
-  color: '#15803d',
 }
 
 export default Orders

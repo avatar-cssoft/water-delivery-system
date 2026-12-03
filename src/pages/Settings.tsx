@@ -6,7 +6,7 @@ export default function Settings() {
   const signedIn = role !== 'guest' && role !== 'checking'
 
   return (
-    <section className="page page-narrow settings-page stack">
+    <main className="page page-narrow settings-page stack">
       <div>
         <h1>Settings</h1>
         <p>Adjust your preferences for a more comfortable experience.</p>
@@ -17,10 +17,10 @@ export default function Settings() {
             <h2>Your account</h2>
             <div className="settings-list">
               <Link className="settings-action" to="/account/change-password">
-                Change Password
+                Change password
               </Link>
               <Link className="settings-action" to="/account/address-logbook">
-                Address Logbook
+                Address logbook
               </Link>
             </div>
           </div>
@@ -31,12 +31,20 @@ export default function Settings() {
             <Link className="settings-action" to="/accessibility">
               Accessibility
             </Link>
+          </div>
+        </div>
+        <div className="settings-group">
+          <h2>Help and privacy</h2>
+          <div className="settings-list">
+            <Link className="settings-action" to="/help">
+              Help
+            </Link>
             <Link className="settings-action" to="/privacy">
               Privacy notice
             </Link>
           </div>
         </div>
       </nav>
-    </section>
+    </main>
   )
 }
