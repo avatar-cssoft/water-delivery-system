@@ -202,6 +202,48 @@ describe('Admin order assignment', () => {
     expect(screen.getByRole('searchbox', { name: 'Search riders' })).toBeInTheDocument()
   })
 
+  it('blocks a rider who is already on another active order', async () => {
+    // Rita is on order 22, which is still being prepared.
+    existingAssignments = [{ id: 7, order_id: 22, employee_id: 'rider-1', status: 'assigned' }]
+    renderAtOrders()
+
+    const orderRow = (await screen.findByText('#21')).closest('tr')!
+    fireEvent.click(within(orderRow).getByRole('button', { name: 'Assign' }))
+
+    const listbox = await screen.findByRole('listbox', { name: 'Choose rider for order 21' })
+    const options = within(listbox).getAllByRole('option')
+    // Free riders come first.
+    expect(options[0]).toHaveAccessibleName('Sam Rider')
+    const rita = within(listbox).getByRole('option', { name: /Rita M\. Driver/ })
+    expect(rita).toBeDisabled()
+    expect(rita).toHaveTextContent('On order #22')
+
+    fireEvent.click(rita)
+    expect(insertedAssignment).toBeNull()
+    expect(updatedAssignment).toBeNull()
+
+    // On her own order she can still be picked again.
+    fireEvent.click(within(orderRow).getByRole('button', { name: 'Assign' }))
+    const otherRow = screen.getByText('#22').closest('tr')!
+    fireEvent.click(within(otherRow).getByRole('button', { name: 'Reassign' }))
+    const ownList = await screen.findByRole('listbox', { name: 'Choose rider for order 22' })
+    expect(within(ownList).getByRole('option', { name: 'Rita M. Driver' })).toBeEnabled()
+  })
+
+  it('frees a rider once their order is delivered', async () => {
+    existingAssignments = [{ id: 7, order_id: 22, employee_id: 'rider-1', status: 'assigned' }]
+    const original = orders[1].status
+    orders[1].status = 'delivered'
+    try {
+      renderAtOrders()
+      const orderRow = (await screen.findByText('#21')).closest('tr')!
+      fireEvent.click(within(orderRow).getByRole('button', { name: 'Assign' }))
+      expect(await screen.findByRole('option', { name: 'Rita M. Driver' })).toBeEnabled()
+    } finally {
+      orders[1].status = original
+    }
+  })
+
   it('renders only the first five riders, loads five more at the scroll bottom, and filters by name', async () => {
     deliveryEmployees = Array.from({ length: 12 }, (_, index) => ({
       id: `rider-${index + 1}`,
