@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 
 import { getCurrentUserRole } from '../../lib/api/auth'
 import { supabase } from '../../lib/supabase'
+import { loadOverview, type OverviewStats } from '../../lib/api/marketplace'
 import { Skeleton } from '../../components/Feedback'
 import StaffPage from '../../components/StaffPage'
 import './AdminDashboard.css'
@@ -18,24 +19,39 @@ const dashboardIcons = {
   activity: 'M3 12h4l3-8 4 16 3-8h4',
 }
 
-const platformStatistics = [
-  {
-    label: 'Registered stations',
-    icon: dashboardIcons.stations,
-  },
-  {
-    label: 'Total customers',
-    icon: dashboardIcons.customers,
-  },
-  {
-    label: 'Active orders',
-    icon: dashboardIcons.orders,
-  },
-  {
-    label: 'Available platform riders',
-    icon: dashboardIcons.riders,
-  },
-]
+type Overview = Awaited<ReturnType<typeof loadOverview>>
+
+/** The four figures at the top. A figure that couldn't load shows a dash and says so. */
+function platformStatistics(stats: OverviewStats | null) {
+  const value = (figure: number | null | undefined) => (figure == null ? '—' : String(figure))
+  const missing = stats === null ? 'Loading...' : 'Couldn’t load this figure'
+  return [
+    {
+      label: 'Registered stations',
+      icon: dashboardIcons.stations,
+      value: value(stats?.stations?.total),
+      description: stats?.stations ? `${stats.stations.active} listed for customers` : missing,
+    },
+    {
+      label: 'Total customers',
+      icon: dashboardIcons.customers,
+      value: value(stats?.customers),
+      description: stats?.customers != null ? 'Customer accounts' : missing,
+    },
+    {
+      label: 'Active orders',
+      icon: dashboardIcons.orders,
+      value: value(stats?.activeOrders),
+      description: stats?.activeOrders != null ? 'Pending, preparing or on the way' : missing,
+    },
+    {
+      label: 'Available platform riders',
+      icon: dashboardIcons.riders,
+      value: value(stats?.riders?.available),
+      description: stats?.riders ? `of ${stats.riders.total} riders free now` : missing,
+    },
+  ]
+}
 
 const managementModules = [
   {
@@ -43,7 +59,7 @@ const managementModules = [
     description: 'Manage registered water refilling stations and their platform status.',
     path: '/admin/stations',
     icon: dashboardIcons.stations,
-    available: false,
+    available: true,
   },
   {
     title: 'Applications',
@@ -57,14 +73,14 @@ const managementModules = [
     description: 'Manage customer accounts and monitor account activity.',
     path: '/admin/customers',
     icon: dashboardIcons.customers,
-    available: false,
+    available: true,
   },
   {
     title: 'Rider Pool',
     description: 'Manage platform riders and monitor delivery availability.',
     path: '/admin/riders',
     icon: dashboardIcons.riders,
-    available: false,
+    available: true,
   },
   {
     title: 'Orders',
@@ -78,14 +94,14 @@ const managementModules = [
     description: 'Monitor marketplace payments and financial transactions.',
     path: '/admin/transactions',
     icon: dashboardIcons.transactions,
-    available: false,
+    available: true,
   },
   {
     title: 'Reports',
     description: 'Review marketplace performance and operational reports.',
     path: '/admin/reports',
     icon: dashboardIcons.reports,
-    available: false,
+    available: true,
   },
 ]
 
@@ -112,6 +128,7 @@ function Admin() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [denied, setDenied] = useState(false)
+  const [overview, setOverview] = useState<Overview | null>(null)
   const navigate = useNavigate()
 
   useEffect(() => {
@@ -154,6 +171,14 @@ function Admin() {
         }
 
         setName(`${data.first_name} ${data.last_name}`)
+
+        // The figures load after the page shows; each one fails on its own.
+        void loadOverview()
+          .then(setOverview)
+          .catch(() => setOverview({
+            stats: { stations: null, customers: null, activeOrders: null, riders: null },
+            activity: null,
+          }))
       } catch (err: unknown) {
         console.error(err)
 
@@ -229,7 +254,7 @@ function Admin() {
         </div>
 
         <div className="admin-statistics-grid">
-          {platformStatistics.map((statistic) => (
+          {platformStatistics(overview?.stats ?? null).map((statistic) => (
             <article
               key={statistic.label}
               className="admin-stat-card"
@@ -240,12 +265,12 @@ function Admin() {
 
               <h3>{statistic.label}</h3>
 
-              <p className="admin-stat-value">
-                &mdash;
+              <p className="admin-stat-value num">
+                {statistic.value}
               </p>
 
               <p className="admin-stat-description">
-                Data not connected
+                {statistic.description}
               </p>
             </article>
           ))}
@@ -329,18 +354,39 @@ function Admin() {
           </p>
         </div>
 
-        <div className="admin-activity-card">
-          <div className="admin-activity-icon">
-            <DashboardIcon path={dashboardIcons.activity} />
+        {overview && overview.activity && overview.activity.length > 0 ? (
+          <ol className="admin-activity-list">
+            {overview.activity.map((entry) => (
+              <li key={entry.id}>
+                <span>{entry.text}</span>
+                <time className="num" dateTime={entry.at}>
+                  {new Date(entry.at).toLocaleString()}
+                </time>
+              </li>
+            ))}
+          </ol>
+        ) : (
+          <div className="admin-activity-card">
+            <div className="admin-activity-icon">
+              <DashboardIcon path={dashboardIcons.activity} />
+            </div>
+
+            <h3>
+              {overview === null
+                ? 'Loading activity...'
+                : overview.activity === null
+                  ? 'Activity couldn’t be loaded'
+                  : 'No activity yet'}
+            </h3>
+
+            <p>
+              New orders, status changes and payment decisions show up here.
+            </p>
           </div>
-
-          <h3>Activity data is not yet connected</h3>
-
-          <p>
-            Platform events will appear here once activity
-            tracking is implemented.
-          </p>
-        </div>
+        )}
+        {overview?.activity && overview.activity.length > 0 && (
+          <Link className="btn-text" to="/admin/orders">See all orders</Link>
+        )}
       </section>
 
     </main>

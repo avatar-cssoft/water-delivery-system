@@ -25,6 +25,11 @@ const TITLES: [RegExp, string][] = [
   [/^\/driver(\/.*)?$/, 'My deliveries'],
   [/^\/admin$/, 'Admin'],
   [/^\/admin\/orders$/, 'Manage orders'],
+  [/^\/admin\/stations$/, 'Water stations'],
+  [/^\/admin\/customers$/, 'Customers'],
+  [/^\/admin\/riders$/, 'Rider pool'],
+  [/^\/admin\/transactions$/, 'Transactions'],
+  [/^\/admin\/reports$/, 'Reports'],
   [/^\/admin\/products$/, 'Manage products'],
   [/^\/admin\/employees(\/.*)?$/, 'Manage employees'],
 ]

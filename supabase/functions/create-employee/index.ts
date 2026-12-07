@@ -132,9 +132,50 @@ Deno.serve(async (req) => {
       return respond({ error: error.message }, 400)
     }
 
+    // Write the profile here instead of relying only on the provision_employee_profile
+    // trigger. Without that trigger (or with a signup trigger that runs first), the
+    // profile is left as role 'user' and the employee shows up as a customer.
+    // The service role passes guard_profile_role, and aa_enforce_new_profile_role keeps
+    // the role because app_metadata.account_type is 'employee'.
+    const userId = data.user.id
+    const address = [street, barangay, city, province, postalCode]
+      .map((part: string) => part.trim())
+      .filter(Boolean)
+      .join(', ')
+
+    const { error: profileWriteError } = await adminClient
+      .from('profiles')
+      .upsert({
+        id: userId,
+        first_name: firstName.trim(),
+        last_name: lastName.trim(),
+        middle_initial: middleInitial?.trim() || null,
+        phone: phone.trim(),
+        address,
+        role: 'employee',
+        department,
+      }, { onConflict: 'id' })
+
+    const { data: saved } = await adminClient
+      .from('profiles')
+      .select('role, department')
+      .eq('id', userId)
+      .maybeSingle()
+
+    if (profileWriteError || saved?.role !== 'employee' || saved?.department !== department) {
+      // Don't leave a half-made account behind that can log in as a customer.
+      await adminClient.auth.admin.deleteUser(userId)
+      return respond({
+        error: `The account could not be set up as a ${department} employee`
+          + `${profileWriteError ? `: ${profileWriteError.message}` : '.'} Nothing was saved.`,
+      }, 500)
+    }
+
     return respond({
       message: 'Employee created successfully.',
-      userId: data.user.id,
+      userId,
+      role: saved.role,
+      department: saved.department,
     })
   } catch (error) {
     return respond({

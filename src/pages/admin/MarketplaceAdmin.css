@@ -1,0 +1,463 @@
+/* Shared by the Platform Admin marketplace pages: Stations, Customers, Rider Pool,
+   Transactions and Reports. Tokens only, so light and dark mode both work. */
+
+/* ---------------------------------------------------------------- summary tiles */
+
+.mk-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10.5rem, 1fr));
+  gap: var(--space-3);
+  margin: 0 0 var(--space-5);
+  padding: 0;
+  list-style: none;
+}
+
+.mk-summary > li {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--card);
+}
+
+.mk-summary-label {
+  color: var(--muted);
+  font-size: var(--fs-1);
+  font-weight: 650;
+}
+
+.mk-summary-value {
+  color: var(--text);
+  font-family: var(--font-display);
+  font-size: var(--fs-5);
+  font-variant-numeric: tabular-nums;
+  font-weight: 750;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.mk-summary-note {
+  color: var(--muted);
+  font-size: var(--fs-1);
+}
+
+/* ---------------------------------------------------------------- tags */
+
+.mk-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.15rem 0.6rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: var(--fs-1);
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.mk-tag[data-tone='good'] {
+  border-color: var(--success);
+  color: var(--success);
+  background: transparent;
+}
+
+.mk-tag[data-tone='warn'] {
+  border-color: var(--seal);
+  background: var(--seal-soft);
+}
+
+.mk-tag[data-tone='bad'] {
+  border-color: var(--danger);
+  color: var(--danger);
+  background: transparent;
+}
+
+.mk-tag[data-tone='accent'] {
+  border-color: var(--accent-border);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.mk-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+/* ---------------------------------------------------------------- station cards */
+
+.mk-station-list {
+  display: grid;
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mk-station {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--card);
+}
+
+.mk-station[data-active='false'] {
+  border-style: dashed;
+}
+
+.mk-station-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+}
+
+.main .mk-station h2 {
+  margin: 0;
+  font-size: var(--fs-4);
+}
+
+.mk-station-slug {
+  display: block;
+  color: var(--muted);
+  font-size: var(--fs-1);
+}
+
+.mk-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  gap: var(--space-2) var(--space-4);
+  margin: 0;
+}
+
+.mk-facts > div {
+  min-width: 0;
+}
+
+.mk-facts dt {
+  color: var(--muted);
+  font-size: var(--fs-1);
+  font-weight: 650;
+}
+
+.mk-facts dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.mk-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+/* ---------------------------------------------------------------- panels and forms */
+
+.mk-panel {
+  margin-bottom: var(--space-5);
+  padding: var(--space-5) var(--space-4);
+  border: 1px solid var(--accent-border);
+  border-radius: var(--radius-card);
+  background: var(--card);
+}
+
+.main .mk-panel > h2 {
+  margin: 0 0 var(--space-2);
+  font-size: var(--fs-4);
+}
+
+.main .mk-panel > p {
+  margin: 0 0 var(--space-4);
+  color: var(--muted);
+}
+
+.main .mk-form fieldset {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.main .mk-form legend {
+  margin-bottom: var(--space-2);
+}
+
+.mk-form-grid {
+  display: grid;
+  gap: var(--space-3) var(--space-4);
+}
+
+.mk-form-grid > div {
+  display: grid;
+  align-content: start;
+  gap: 0.35rem;
+}
+
+@media (min-width: 48rem) {
+  .mk-form-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .mk-form-grid > .mk-wide {
+    grid-column: 1 / -1;
+  }
+}
+
+.mk-days {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.mk-days label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--tap);
+  padding: 0 var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.mk-days label:has(input:checked) {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.mk-form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+/* Zone add row: barangay, fee, button on one line from tablet width up. */
+.main .mk-inline-form {
+  display: grid;
+  gap: var(--space-3);
+  align-items: end;
+}
+
+@media (min-width: 40rem) {
+  .main .mk-inline-form {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto;
+  }
+}
+
+.mk-fee-input {
+  max-width: 8rem;
+}
+
+/* ---------------------------------------------------------------- range picker */
+
+.mk-range {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+/* The period picker at the top of Transactions and Reports, above the totals. */
+.staff-page > .mk-range {
+  margin-bottom: var(--space-5);
+}
+
+/* ---------------------------------------------------------------- reports */
+
+.mk-report-grid {
+  display: grid;
+  gap: var(--space-4);
+}
+
+@media (min-width: 60rem) {
+  .mk-report-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.mk-report-card {
+  min-width: 0;
+  padding: var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--card);
+}
+
+.main .mk-report-card > h2 {
+  margin: 0 0 var(--space-1);
+  font-size: var(--fs-3);
+}
+
+.main .mk-report-card > p {
+  margin: 0 0 var(--space-3);
+  color: var(--muted);
+  font-size: var(--fs-1);
+}
+
+.mk-report-wide {
+  grid-column: 1 / -1;
+}
+
+/* Daily columns. Height comes from --share (0 to 1), set inline. */
+.mk-columns {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  align-items: end;
+  gap: 2px;
+  height: 10rem;
+  margin: 0;
+  padding: 0 0 var(--space-1);
+  border-bottom: 1px solid var(--border);
+  list-style: none;
+}
+
+.mk-columns > li {
+  display: flex;
+  align-items: flex-end;
+  height: 100%;
+}
+
+.mk-columns > li > span {
+  width: 100%;
+  min-height: 2px;
+  height: calc(var(--share, 0) * 100%);
+  border-radius: 4px 4px 0 0;
+  background: var(--stamp);
+}
+
+.mk-columns > li[data-empty='true'] > span {
+  background: var(--rule);
+}
+
+.mk-columns > li:hover > span,
+.mk-columns > li:focus-visible > span {
+  background: var(--accent-hover);
+}
+
+.mk-columns > li:focus-visible {
+  outline: 3px solid var(--control-focus);
+  outline-offset: 1px;
+}
+
+/* The hit target is the whole column height, wider than the bar itself. */
+.mk-columns > li {
+  position: relative;
+  cursor: default;
+}
+
+.mk-tip {
+  position: absolute;
+  bottom: calc(100% + var(--space-2));
+  left: 50%;
+  z-index: 2;
+  display: none;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--card);
+  color: var(--text);
+  font-size: var(--fs-1);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  transform: translateX(-50%);
+  box-shadow: 0 4px 12px rgb(0 0 0 / 12%);
+  pointer-events: none;
+}
+
+.mk-columns > li:first-child .mk-tip { left: 0; transform: none; }
+.mk-columns > li:last-child .mk-tip { left: auto; right: 0; transform: none; }
+
+.mk-columns > li:hover .mk-tip,
+.mk-columns > li:focus-visible .mk-tip {
+  display: block;
+}
+
+.mk-columns-wrap {
+  padding-top: 3.5rem;
+}
+
+.mk-chart-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+}
+
+.mk-table-toggle {
+  margin-top: var(--space-3);
+}
+
+.mk-table-toggle > summary {
+  color: var(--accent);
+  font-size: var(--fs-2);
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.mk-axis {
+  display: flex;
+  justify-content: space-between;
+  margin-top: var(--space-1);
+  color: var(--muted);
+  font-size: var(--fs-1);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Horizontal bars: label, bar, value. */
+.mk-bars {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mk-bars > li {
+  display: grid;
+  grid-template-columns: minmax(0, 9rem) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-3);
+  font-size: var(--fs-2);
+}
+
+.mk-bars-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mk-bar {
+  height: 0.75rem;
+  border-radius: 999px;
+  background: var(--rule);
+  overflow: hidden;
+}
+
+.mk-bar > span {
+  display: block;
+  height: 100%;
+  width: calc(var(--share, 0) * 100%);
+  min-width: 2px;
+  border-radius: inherit;
+  background: var(--stamp);
+}
+
+.mk-bars-value {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.mk-note {
+  color: var(--muted);
+  font-size: var(--fs-1);
+}

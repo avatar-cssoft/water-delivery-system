@@ -3940,6 +3940,19 @@ li:first-child > .product-row {
   color: var(--accent);
 }
 
+/* A rider already on another active order: listed, but can't be picked. */
+.rider-option[data-busy] {
+  border-style: dashed;
+  background: transparent;
+  color: var(--muted);
+}
+
+.rider-option-busy {
+  margin-left: var(--space-1);
+  font-size: var(--fs-1);
+  white-space: nowrap;
+}
+
 .rider-picker-actions {
   display: flex;
   justify-content: space-between;

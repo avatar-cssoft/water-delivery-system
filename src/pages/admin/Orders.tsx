@@ -8,6 +8,7 @@ import { createPortal } from 'react-dom'
 import { Navigate } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
 import { isMissingFunction } from '../../lib/supabaseErrors'
+import { isActiveStatus } from '../../lib/api/marketplace'
 import DispatchMap from '../../components/DispatchMap'
 import PaymentReview from '../../components/PaymentReview'
 import { Skeleton } from '../../components/Feedback'
@@ -170,6 +171,21 @@ export default function Orders() {
       : searchedOrders.filter((order) => order.status === statusFilter)
 
   const visibleOrders = filteredOrders.slice(0, visibleCount)
+
+  // One active order per rider for now: a rider already assigned to an order that is
+  // still pending, being prepared or out for delivery can't take another one.
+  const orderStatusById = new Map(orders.map((order) => [order.id, order.status]))
+  const busyRiders = new Map<string, number>()
+  for (const assignment of Object.values(assignments)) {
+    if (assignment.employee_id && isActiveStatus(orderStatusById.get(assignment.order_id))) {
+      busyRiders.set(assignment.employee_id, assignment.order_id)
+    }
+  }
+  /** The other order this rider is already on, if any. */
+  const riderBusyElsewhere = (riderId: string, orderId: number) => {
+    const busyOn = busyRiders.get(riderId)
+    return busyOn !== undefined && busyOn !== orderId ? busyOn : null
+  }
 
   // Close the rider picker when clicking outside or scrolling.
   useEffect(() => {
@@ -359,6 +375,12 @@ export default function Orders() {
 
     const employeeId = selection === NO_RIDER ? null : selection
     const currentAssignment = assignments[orderId]
+
+    const busyOn = employeeId ? riderBusyElsewhere(employeeId, orderId) : null
+    if (busyOn !== null) {
+      setError(`That rider is already on order #${busyOn}. Choose a free rider, or unassign them from #${busyOn} first.`)
+      return
+    }
 
     if (employeeId === null && !currentAssignment) {
       setOpenAssignmentOrderId(null)
@@ -823,11 +845,20 @@ export default function Orders() {
 
               const updating = updatingOrderId === orderId
 
-              const filteredRiders = employees.filter((employee) =>
-                `${employee.first_name} ${employee.middle_initial ?? ''} ${employee.last_name}`
-                  .toLowerCase()
-                  .includes(riderSearch.trim().toLowerCase()),
-              )
+              // Free riders first; riders on another active order stay listed but blocked.
+              const filteredRiders = employees
+                .filter((employee) =>
+                  `${employee.first_name} ${employee.middle_initial ?? ''} ${employee.last_name}`
+                    .toLowerCase()
+                    .includes(riderSearch.trim().toLowerCase()),
+                )
+                .sort((a, b) =>
+                  Number(riderBusyElsewhere(a.id, orderId) !== null) -
+                  Number(riderBusyElsewhere(b.id, orderId) !== null),
+                )
+              const freeRiderCount = filteredRiders.filter(
+                (employee) => riderBusyElsewhere(employee.id, orderId) === null,
+              ).length
 
               const visibleRiders = filteredRiders.slice(
                 0,
@@ -875,7 +906,9 @@ export default function Orders() {
                       }
                     }}
                   >
-                    {visibleRiders.map((employee) => (
+                    {visibleRiders.map((employee) => {
+                      const busyOn = riderBusyElsewhere(employee.id, orderId)
+                      return (
                       <button
                         key={employee.id}
                         type="button"
@@ -883,7 +916,9 @@ export default function Orders() {
                         aria-selected={
                           selectedRider === employee.id
                         }
-                        disabled={updating}
+                        aria-disabled={busyOn !== null || undefined}
+                        disabled={updating || busyOn !== null}
+                        data-busy={busyOn !== null || undefined}
                         onClick={() => {
                           setSelectedRiders((current) => ({
                             ...current,
@@ -899,12 +934,22 @@ export default function Orders() {
                           ? ` ${employee.middle_initial.trim().charAt(0).toUpperCase()}.`
                           : ''}{' '}
                         {employee.last_name}
+                        {busyOn !== null && (
+                          <span className="rider-option-busy"> · On order #{busyOn}</span>
+                        )}
                       </button>
-                    ))}
+                      )
+                    })}
 
                     {filteredRiders.length === 0 && (
                       <p className="driver-hint">
                         No riders match your search.
+                      </p>
+                    )}
+
+                    {filteredRiders.length > 0 && freeRiderCount === 0 && (
+                      <p className="driver-hint">
+                        Every rider is on another order. Finish or unassign one first.
                       </p>
                     )}
                   </div>

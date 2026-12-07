@@ -6,7 +6,7 @@ import {
 } from 'react'
 
 import { FunctionsHttpError } from '@supabase/supabase-js'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { supabase } from '../../../lib/supabase'
 
 import {
@@ -100,7 +100,14 @@ function validateAddress(values: EmployeeForm): AddressErrors {
 
 function AddEmployee() {
   const navigate = useNavigate()
-  const [values, setValues] = useState<EmployeeForm>(EMPTY)
+  const [searchParams] = useSearchParams()
+  // The Rider Pool opens this page with ?department=Delivery.
+  const presetDepartment: Department | '' =
+    searchParams.get('department') === 'Delivery' ? 'Delivery'
+      : searchParams.get('department') === 'Management' ? 'Management'
+        : ''
+  const startValues: EmployeeForm = { ...EMPTY, department: presetDepartment }
+  const [values, setValues] = useState<EmployeeForm>(startValues)
 
   const [fieldErrors, setFieldErrors] =
     useState<RegisterErrors>({})
@@ -269,9 +276,13 @@ function AddEmployee() {
 
       // The database trigger creates the profile and address.
       // Do not manually insert into profiles here.
-      setMessage('Employee added successfully.')
+      setMessage(
+        values.department === 'Delivery'
+          ? 'Rider added. They now appear in the Rider Pool and can be assigned orders.'
+          : 'Employee added successfully.',
+      )
 
-      setValues(EMPTY)
+      setValues(startValues)
       setFieldErrors({})
       setAddressErrors({})
     } catch (err: unknown) {
