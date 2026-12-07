@@ -1,0 +1,6 @@
+# Findings reviewed and confirmed not to be secrets. One fingerprint per line
+# (commit:file:rule:line), as gitleaks prints it.
+
+# A placeholder password ('REPLACE-ME-…') in the test customer script, not a real
+# credential. The placeholder was removed in the next commit.
+26befd90c1fc559d6b41d282fb70d55c1fd188ca:supabase/scripts/create_test_customer.sql:generic-api-key:20

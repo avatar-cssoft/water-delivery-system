@@ -17,7 +17,7 @@ do $$
 declare
   -- ---------------------------------------------------------------- params
   v_email      text := 'test.customer@example.com';   -- REPLACE
-  v_password   text := 'REPLACE-ME-8to16';             -- REPLACE (8 to 16 characters)
+  v_password   text := '';                             -- REPLACE: put the password between the quotes (8 to 16 characters)
   v_first_name text := 'Test';
   v_last_name  text := 'Customer';
   v_phone      text := '+639170000000';                 -- +639XXXXXXXXX
@@ -25,7 +25,7 @@ declare
   v_user_id uuid;
   v_created boolean := false;
 begin
-  if v_password like 'REPLACE%' or v_email = 'test.customer@example.com' then
+  if v_password = '' or v_email = 'test.customer@example.com' then
     raise exception 'Set v_email and v_password at the top of the script first.';
   end if;
   if length(v_password) not between 8 and 16 then
