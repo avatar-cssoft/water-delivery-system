@@ -13,7 +13,7 @@ const navigation = [
     label: 'Water Stations',
     path: '/admin/stations',
     icon: 'M4 10v10h16V10 M3 10l2-6h14l2 6 M10 20v-6h4v6 M3 10h18',
-    available: false,
+    available: true,
   },
   {
     label: 'Applications',
@@ -25,13 +25,13 @@ const navigation = [
     label: 'Customers',
     path: '/admin/customers',
     icon: 'M16 21v-2a6 6 0 0 0-12 0v2 M22 21v-2a5 5 0 0 0-4-5 M18 4a4 4 0 0 1 0 8 M14 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0',
-    available: false,
+    available: true,
   },
   {
     label: 'Rider Pool',
     path: '/admin/riders',
     icon: 'M3 6h11v11H3z M14 10h4l3 4v3h-7 M8 18a2 2 0 1 1-4 0 2 2 0 0 1 4 0 M20 18a2 2 0 1 1-4 0 2 2 0 0 1 4 0',
-    available: false,
+    available: true,
   },
   {
     label: 'Orders',
@@ -43,13 +43,13 @@ const navigation = [
     label: 'Transactions',
     path: '/admin/transactions',
     icon: 'M3 5h18v14H3z M3 9h18 M6 15h4',
-    available: false,
+    available: true,
   },
   {
     label: 'Reports',
     path: '/admin/reports',
     icon: 'M3 3v18h18 M7 17v-5 M12 17V7 M17 17V4',
-    available: false,
+    available: true,
   },
 ]
 

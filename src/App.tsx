@@ -40,6 +40,11 @@ import Help from './pages/Help'
 // Admin imports
 import Admin from './pages/admin/admin'
 import AdminOrders from './pages/admin/Orders'
+import AdminStations from './pages/admin/Stations'
+import AdminCustomers from './pages/admin/Customers'
+import AdminRiders from './pages/admin/Riders'
+import AdminTransactions from './pages/admin/Transactions'
+import AdminReports from './pages/admin/Reports'
 import Products from './pages/admin/products'
 import Employee from './pages/admin/EmployeeManagement/Employee'
 import AddEmployee from './pages/admin/EmployeeManagement/AddEmployee'
@@ -363,6 +368,11 @@ function RoutesWithBoundary() {
           >
             <Route index element={<Admin />} />
             <Route path="orders" element={<AdminOrders />} />
+            <Route path="stations" element={<AdminStations />} />
+            <Route path="customers" element={<AdminCustomers />} />
+            <Route path="riders" element={<AdminRiders />} />
+            <Route path="transactions" element={<AdminTransactions />} />
+            <Route path="reports" element={<AdminReports />} />
 
             {/* Legacy management routes, kept during the migration */}
             <Route path="products" element={<Products />} />
